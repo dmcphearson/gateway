@@ -18,6 +18,11 @@ struct ProfileSession {
     /// rather than every timer tick during the final hour.
     var probedCredExpiry: Date?
 
+    /// The SSO token is not going to renew by itself: the last refresh failed,
+    /// or the token has no refresh token. Expiry warnings for it wait on this,
+    /// so a token the app is about to refresh silently doesn't raise one.
+    var ssoTokenWontRenew: Bool = false
+
     /// Role credentials reflect the permission set duration (actual usable session).
     /// The SSO access token (60min) auto-refreshes via refresh token — don't use it
     /// as the countdown. Fall back to SSO token only if role creds aren't available.
@@ -34,30 +39,25 @@ struct ProfileSession {
         return ssoTokenExpiryDate
     }
 
-    var timeRemaining: TimeInterval {
-        guard let expiry = effectiveExpiry else { return 0 }
-        return max(0, expiry.timeIntervalSinceNow)
+    /// State of the role credentials the AWS CLI uses. Nil while connecting.
+    func cliState(now: Date = Date()) -> TokenState? {
+        if status == .connecting { return nil }
+        return TokenState(expiry: roleCredExpiryDate, now: now)
     }
 
     /// State of the SSO access token that SDK tools (Terraform) use, which
-    /// can lapse while the role-credential countdown still runs.
-    func ssoTokenSummary(now: Date = Date()) -> String? {
+    /// can lapse while the role credentials still run. Nil while connecting
+    /// and for a profile with no SSO token.
+    func ssoState(now: Date = Date()) -> TokenState? {
+        if status == .connecting { return nil }
+        if status == .reauthRequired || !ssoSessionAlive { return .cantRefresh }
         guard let expiry = ssoTokenExpiryDate else { return nil }
-        if status == .reauthRequired { return "Can't refresh, sign in again" }
-
-        let remaining = Int(expiry.timeIntervalSince(now))
-        guard remaining > 0 else { return "Expired" }
-        let hours = remaining / 3600
-        let minutes = (remaining % 3600) / 60
-        return hours > 0 ? "Valid, \(hours)h \(minutes)m left" : "Valid, \(minutes)m left"
+        return TokenState(expiry: expiry, now: now)
     }
 
-    var formattedTimeRemaining: String {
-        let remaining = timeRemaining
-        let hours = Int(remaining) / 3600
-        let minutes = (Int(remaining) % 3600) / 60
-        let seconds = Int(remaining) % 60
-        return String(format: "%02d:%02d:%02d", hours, minutes, seconds)
+    /// The worse of the two credentials, for the status dot.
+    func health(now: Date = Date()) -> SessionHealth {
+        SessionHealth.combine(cli: cliState(now: now), sso: ssoState(now: now))
     }
 }
 
@@ -81,6 +81,142 @@ enum ProfileSessionStatus: Equatable {
         default:
             return false
         }
+    }
+}
+
+/// The two credentials behind a connected profile, which expire and refresh
+/// independently.
+enum TokenKind: String, Sendable {
+    /// Role credentials in ~/.aws/cli/cache, used by the AWS CLI.
+    case cli
+    /// SSO access token in ~/.aws/sso/cache, read by Terraform and the SDKs.
+    case sso
+
+    var shortLabel: String { self == .cli ? "CLI" : "SSO" }
+    var detailLabel: String { self == .cli ? "CLI credentials (aws)" : "SSO token (Terraform, SDKs)" }
+}
+
+/// Whole minutes rather than seconds, so a row redraws once a minute.
+enum TokenState: Equatable {
+    case valid(minutesLeft: Int)
+    case expired
+    /// The sign-in session can no longer renew it; the person has to sign in.
+    case cantRefresh
+
+    init(expiry: Date?, now: Date) {
+        guard let expiry, expiry > now else { self = .expired; return }
+        self = .valid(minutesLeft: Int(expiry.timeIntervalSince(now)) / 60)
+    }
+
+    var isValid: Bool {
+        if case .valid = self { return true }
+        return false
+    }
+
+    /// For the collapsed row: "52m", "1h 5m", "10h", "expired", "sign in".
+    var compact: String {
+        switch self {
+        case .valid(let minutes):
+            if minutes < 1 { return "<1m" }
+            if minutes < 60 { return "\(minutes)m" }
+            return minutes % 60 == 0 ? "\(minutes / 60)h" : "\(minutes / 60)h \(minutes % 60)m"
+        case .expired: return "expired"
+        case .cantRefresh: return "sign in"
+        }
+    }
+
+    /// For the expanded detail.
+    var detail: String {
+        switch self {
+        case .valid(let minutes):
+            return minutes >= 60 ? "Valid, \(minutes / 60)h \(minutes % 60)m left" : "Valid, \(minutes)m left"
+        case .expired: return "Expired"
+        case .cantRefresh: return "Can't refresh, sign in again"
+        }
+    }
+}
+
+enum SessionHealth: Equatable {
+    /// Still connecting.
+    case unknown
+    /// Both credentials valid: green.
+    case healthy
+    /// One expired or can't refresh: yellow.
+    case degraded
+    /// Both expired or can't refresh: red.
+    case down
+
+    static func combine(cli: TokenState?, sso: TokenState?) -> SessionHealth {
+        guard let cli else { return .unknown }
+        guard let sso else { return cli.isValid ? .healthy : .down }
+        switch (cli.isValid, sso.isValid) {
+        case (true, true): return .healthy
+        case (false, false): return .down
+        default: return .degraded
+        }
+    }
+}
+
+/// How close a credential is to expiring, for notifications.
+enum ExpiryWarningLevel: Int, Comparable {
+    case warning, critical, expired
+
+    static let warningThreshold: TimeInterval = 5 * 60
+    static let criticalThreshold: TimeInterval = 60
+
+    init?(remaining: TimeInterval) {
+        if remaining <= 0 {
+            self = .expired
+        } else if remaining <= Self.criticalThreshold {
+            self = .critical
+        } else if remaining <= Self.warningThreshold {
+            self = .warning
+        } else {
+            return nil
+        }
+    }
+
+    static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
+
+    /// Notification text naming the credential that is expiring.
+    func message(kind: TokenKind, profileName: String, remaining: TimeInterval) -> String {
+        let subject = kind == .cli ? "CLI credentials for '\(profileName)'" : "SSO token for '\(profileName)'"
+        let plural = kind == .cli
+        switch self {
+        case .expired:
+            return "\(subject) \(plural ? "have" : "has") expired. Refresh to continue."
+        case .critical:
+            return "\(subject) \(plural ? "expire" : "expires") in \(max(1, Int(remaining))) seconds!"
+        case .warning:
+            let minutes = max(1, Int(remaining / 60))
+            return "\(subject) \(plural ? "expire" : "expires") in \(minutes) minute\(minutes == 1 ? "" : "s")."
+        }
+    }
+}
+
+/// Lets each warning level fire once per expiry date, so the one-second
+/// session timer doesn't repeat a notification.
+struct ExpiryWarningTracker {
+    private var sent: [String: (expiry: Date, level: ExpiryWarningLevel)] = [:]
+
+    /// The level to notify at now, or nil when there is nothing new to say.
+    mutating func due(key: String, expiry: Date, now: Date) -> ExpiryWarningLevel? {
+        guard let level = ExpiryWarningLevel(remaining: expiry.timeIntervalSince(now)) else {
+            sent[key] = nil
+            return nil
+        }
+        if let last = sent[key], last.expiry == expiry, last.level >= level { return nil }
+        sent[key] = (expiry, level)
+        return level
+    }
+
+    mutating func forget(key: String) {
+        sent[key] = nil
+    }
+
+    /// Drops entries for credentials that expired more than a day ago.
+    mutating func prune(now: Date) {
+        sent = sent.filter { now.timeIntervalSince($0.value.expiry) < 86_400 }
     }
 }
 

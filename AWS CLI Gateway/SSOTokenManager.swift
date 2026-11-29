@@ -473,13 +473,15 @@ struct SSOTokenRefresher: Sendable {
         return true
     }
 
-    func refreshIfNeeded(sessionName: String, now: Date = Date()) async -> Outcome {
+    /// `force` refreshes a token that is still outside the refresh window,
+    /// for a refresh the person asked for.
+    func refreshIfNeeded(sessionName: String, now: Date = Date(), force: Bool = false) async -> Outcome {
         let file = tokenFile(forSession: sessionName)
         guard let token = readToken(file) else {
             return .needsLogin("No SSO token cached for session \(sessionName)")
         }
 
-        if let expiresAt = date(token["expiresAt"]),
+        if !force, let expiresAt = date(token["expiresAt"]),
            expiresAt.timeIntervalSince(now) > Self.refreshWindow {
             return .fresh
         }

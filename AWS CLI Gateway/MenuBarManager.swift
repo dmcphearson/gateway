@@ -58,6 +58,8 @@ struct StatusBarContentView: View {
                             expandedProfile = expandedProfile == profile.name ? nil : profile.name
                         }
                     },
+                    refreshing: viewModel.refreshing,
+                    onRefresh: { kind in viewModel.refreshCredential(kind, for: profile.name) },
                     onFullRefresh: { viewModel.fullRefreshProfile(profile.name) },
                     onDisconnect: { viewModel.disconnectProfile(profile.name) }
                 )
@@ -111,7 +113,7 @@ struct StatusBarContentView: View {
             }
             .padding(.bottom, 8)
         }
-        .frame(width: 300)
+        .frame(width: 340)
         .background(VisualEffectView())
         .clipShape(RoundedRectangle(cornerRadius: 10))
     }
@@ -121,6 +123,8 @@ struct ConnectedProfileRow: View {
     let profile: ProfileDisplayInfo
     let isExpanded: Bool
     let onTap: () -> Void
+    var refreshing: Set<CredentialRefresh> = []
+    var onRefresh: (TokenKind) -> Void = { _ in }
     let onFullRefresh: () -> Void
     let onDisconnect: () -> Void
 
@@ -137,15 +141,14 @@ struct ConnectedProfileRow: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
 
-                Spacer()
+                Spacer(minLength: 4)
 
-                Text(profile.timeRemaining)
-                    .font(.system(size: 14, weight: .semibold, design: .monospaced))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(statusColor.opacity(0.20))
-                    .cornerRadius(4)
+                if let cli = profile.cli {
+                    TokenChip(kind: .cli, state: cli)
+                }
+                if let sso = profile.sso {
+                    TokenChip(kind: .sso, state: sso)
+                }
 
                 Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                     .font(.system(size: 9, weight: .medium))
@@ -169,8 +172,15 @@ struct ConnectedProfileRow: View {
                     if let expires = profile.expiresAtLocal {
                         DetailRow(label: "Expires", value: expires)
                     }
-                    if let ssoToken = profile.ssoTokenState {
-                        DetailRow(label: "SSO token", value: ssoToken)
+                    if let cli = profile.cli {
+                        TokenDetailRow(kind: .cli, state: cli,
+                                       isRefreshing: refreshing.contains(.init(profileName: profile.name, kind: .cli)),
+                                       onRefresh: { onRefresh(.cli) })
+                    }
+                    if let sso = profile.sso {
+                        TokenDetailRow(kind: .sso, state: sso,
+                                       isRefreshing: refreshing.contains(.init(profileName: profile.name, kind: .sso)),
+                                       onRefresh: { onRefresh(.sso) })
                     }
 
                     HStack(spacing: 8) {
@@ -212,11 +222,86 @@ struct ConnectedProfileRow: View {
     }
 
     private var statusColor: Color {
-        switch profile.status {
-        case .active: return .green
-        case .reauthRequired: return .yellow
+        switch profile.health {
+        case .healthy: return .green
+        case .degraded: return .yellow
+        case .down: return .red
+        case .unknown: return .gray
+        }
+    }
+}
+
+extension TokenState {
+    var color: Color {
+        switch self {
+        case .valid: return .green
         case .expired: return .red
-        default: return .gray
+        case .cantRefresh: return .yellow
+        }
+    }
+}
+
+/// One credential's state in the collapsed row, such as "CLI 52m".
+struct TokenChip: View {
+    let kind: TokenKind
+    let state: TokenState
+
+    var body: some View {
+        Text("\(kind.shortLabel) \(state.compact)")
+            .font(.system(size: 10, weight: .semibold).monospacedDigit())
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 4)
+            .padding(.vertical, 2)
+            .background(state.color.opacity(0.20))
+            .cornerRadius(4)
+            .help("\(kind.detailLabel): \(state.detail)")
+    }
+}
+
+/// One credential in the expanded detail, with its own Refresh.
+struct TokenDetailRow: View {
+    let kind: TokenKind
+    let state: TokenState
+    let isRefreshing: Bool
+    let onRefresh: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(state.color)
+                .frame(width: 6, height: 6)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(kind.detailLabel)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(.secondary)
+                Text(state.detail)
+                    .font(.system(size: 11))
+            }
+            .lineLimit(1)
+            .fixedSize()
+
+            Spacer(minLength: 4)
+
+            Button(action: onRefresh) {
+                HStack(spacing: 4) {
+                    if isRefreshing {
+                        ProgressView()
+                            .controlSize(.mini)
+                    } else {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 10))
+                    }
+                    Text("Refresh")
+                        .font(.system(size: 11))
+                }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .disabled(isRefreshing)
+            .help(kind == .cli ? "Mint new role credentials for the AWS CLI"
+                               : "Refresh the SSO token that Terraform and the SDKs read")
         }
     }
 }
@@ -317,15 +402,22 @@ struct VisualEffectView: NSViewRepresentable {
 
 // MARK: - View Model
 
+/// A Refresh in progress for one credential of one profile.
+struct CredentialRefresh: Hashable {
+    let profileName: String
+    let kind: TokenKind
+}
+
 struct ProfileDisplayInfo {
     let name: String
-    var timeRemaining: String
     var status: ProfileSessionStatus
+    var cli: TokenState?
+    var sso: TokenState?
+    var health: SessionHealth = .unknown
     var accountId: String?
     var roleName: String?
     var region: String?
     var expiresAtLocal: String?
-    var ssoTokenState: String?
     /// Not connected, but on a live SSO session, so connecting skips the browser.
     var signedIn: Bool = false
 }
@@ -334,6 +426,7 @@ struct ProfileDisplayInfo {
 class StatusBarViewModel: ObservableObject {
     @Published var connectedProfiles: [ProfileDisplayInfo] = []
     @Published var disconnectedProfiles: [ProfileDisplayInfo] = []
+    @Published var refreshing: Set<CredentialRefresh> = []
     var signedInProfiles: Set<String> = []
 
     weak var manager: MenuBarManager?
@@ -349,7 +442,7 @@ class StatusBarViewModel: ObservableObject {
             let ssoProfile = awsProfile as? SSOProfile
 
             var expiresLocal: String?
-            if let expiry = session?.effectiveExpiry {
+            if let expiry = session?.roleCredExpiryDate {
                 let fmt = DateFormatter()
                 fmt.dateStyle = .none
                 fmt.timeStyle = .short
@@ -368,32 +461,58 @@ class StatusBarViewModel: ObservableObject {
 
             return ProfileDisplayInfo(
                 name: info.originalName,
-                timeRemaining: session?.formattedTimeRemaining ?? "--:--:--",
                 status: session?.status ?? .connecting,
+                cli: session?.cliState(),
+                sso: session?.ssoState(),
+                health: session?.health() ?? .unknown,
                 accountId: ssoProfile?.accountId,
                 roleName: ssoProfile?.roleName,
                 region: ssoProfile?.region,
-                expiresAtLocal: expiresLocal,
-                ssoTokenState: session?.ssoTokenSummary()
+                expiresAtLocal: expiresLocal
             )
         }
 
         disconnectedProfiles = allProfiles
             .filter { !connectedNames.contains($0.name) }
             .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
-            .map { ProfileDisplayInfo(name: $0.name, timeRemaining: "", status: .expired,
+            .map { ProfileDisplayInfo(name: $0.name, status: .expired,
                                       signedIn: signedInProfiles.contains($0.name)) }
     }
 
-    func refreshProfile(_ name: String) {
+    /// Refreshes one credential of a profile. Either falls back to the
+    /// sign-in flow when it can't be refreshed silently.
+    func refreshCredential(_ kind: TokenKind, for name: String) {
+        let key = CredentialRefresh(profileName: name, kind: kind)
+        guard refreshing.insert(key).inserted else { return }
         Task {
-            let success = await SessionManager.shared.refreshSSOSession(for: name)
-            if !success {
-                await MainActor.run {
-                    manager?.showError("Refresh Failed", message: "Could not refresh session for \(name). The refresh token may have expired — try connecting again.")
-                }
+            let failure = await Self.refresh(kind, for: name)
+            refreshing.remove(key)
+            refresh()
+            if let failure {
+                manager?.showError("Refresh Failed", message: failure)
             }
         }
+    }
+
+    /// Nil on success, else the message to show.
+    private static func refresh(_ kind: TokenKind, for name: String) async -> String? {
+        let sessions = SessionManager.shared
+        switch kind {
+        case .cli:
+            if await sessions.refreshCLICredentials(for: name) { return nil }
+        case .sso:
+            switch await sessions.refreshSSOTokenNow(for: name) {
+            case .refreshed, .alreadyRefreshed, .fresh:
+                return nil
+            case .failed(let reason):
+                // A network or server error; signing in again wouldn't help.
+                return "Could not refresh the SSO token for \(name): \(reason)"
+            case .needsLogin, nil:
+                break
+            }
+        }
+        if await sessions.refreshSSOSession(for: name) { return nil }
+        return "Could not refresh \(kind == .cli ? "the CLI credentials" : "the SSO token") for \(name). Try Full Refresh to sign in again."
     }
 
     func fullRefreshProfile(_ name: String) {
@@ -498,7 +617,8 @@ class MenuBarManager: NSObject {
     // MARK: - Setup
 
     func setup() {
-        Task { @MainActor in
+        Task { @MainActor [weak self] in
+            guard let self else { return }
             statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
             // A named autosave gives the item a persisted slot in the menu bar.
@@ -539,15 +659,12 @@ class MenuBarManager: NSObject {
                     for i in self.viewModel.connectedProfiles.indices {
                         let name = self.viewModel.connectedProfiles[i].name
                         if let session = sessions[name] {
-                            let newTime = session.formattedTimeRemaining
-                            if self.viewModel.connectedProfiles[i].timeRemaining != newTime {
-                                self.viewModel.connectedProfiles[i].timeRemaining = newTime
-                                self.viewModel.connectedProfiles[i].status = session.status
-                                changed = true
-                            }
-                            let ssoTokenState = session.ssoTokenSummary()
-                            if self.viewModel.connectedProfiles[i].ssoTokenState != ssoTokenState {
-                                self.viewModel.connectedProfiles[i].ssoTokenState = ssoTokenState
+                            let shown = self.viewModel.connectedProfiles[i]
+                            let cli = session.cliState(), sso = session.ssoState()
+                            if shown.cli != cli || shown.sso != sso || shown.status != session.status {
+                                self.viewModel.connectedProfiles[i].cli = cli
+                                self.viewModel.connectedProfiles[i].sso = sso
+                                self.viewModel.connectedProfiles[i].health = SessionHealth.combine(cli: cli, sso: sso)
                                 self.viewModel.connectedProfiles[i].status = session.status
                                 changed = true
                             }
@@ -566,9 +683,9 @@ class MenuBarManager: NSObject {
                 }
             }
 
-            SessionManager.shared.onTokenExpirationWarning = { [weak self] profileName, timeUntilExpiry in
+            SessionManager.shared.onTokenExpirationWarning = { [weak self] profileName, kind, level, remaining in
                 Task { @MainActor in
-                    self?.handleTokenExpirationWarning(profileName: profileName, timeUntilExpiry: timeUntilExpiry)
+                    self?.handleTokenExpirationWarning(profileName: profileName, kind: kind, level: level, remaining: remaining)
                 }
             }
         }
@@ -668,11 +785,13 @@ class MenuBarManager: NSObject {
         let connected = Set(ProfileHistoryManager.shared.getConnectedProfiles().map(\.originalName))
         let dismissed = ProfileHistoryManager.shared.getDismissedProfileNames()
 
+        let sessionManager = SessionManager.shared
+
         Task.detached { [weak self] in
             var candidates: [SessionAdoption.Candidate] = []
             for name in ssoProfiles where !connected.contains(name) {
-                let live = SessionManager.shared.hasLiveSSOSession(for: name)
-                let roleCredentials = live ? await SessionManager.shared.hasRoleCredentials(for: name) : false
+                let live = sessionManager.hasLiveSSOSession(for: name)
+                let roleCredentials = live ? await sessionManager.hasRoleCredentials(for: name) : false
                 candidates.append(.init(name: name, sessionLive: live, hasRoleCredentials: roleCredentials,
                                         dismissed: dismissed.contains(name)))
             }
@@ -753,9 +872,7 @@ class MenuBarManager: NSObject {
         guard let baseImage = Self.statusIcon() else { return }
 
         let sessions = SessionManager.shared.activeSessions
-        let hasExpired = sessions.values.contains { $0.status == .expired }
-        let hasReauthRequired = sessions.values.contains { $0.status == .reauthRequired }
-        let hasActive = sessions.values.contains { $0.status == .active }
+        let health = sessions.values.map { $0.health() }
 
         button.image = baseImage
 
@@ -764,13 +881,13 @@ class MenuBarManager: NSObject {
 
         if sessions.isEmpty { return }
 
-        // Priority: red (expired) > yellow (reauth needed) > green (active).
+        // The worst profile wins: red (both credentials gone) > yellow (one) > green.
         let dotColor: NSColor
-        if hasExpired {
+        if health.contains(.down) {
             dotColor = .systemRed
-        } else if hasReauthRequired {
+        } else if health.contains(.degraded) {
             dotColor = .systemYellow
-        } else if hasActive {
+        } else if health.contains(.healthy) {
             dotColor = .systemGreen
         } else {
             dotColor = .systemGray
@@ -945,35 +1062,14 @@ class MenuBarManager: NSObject {
 
     // MARK: - Token Expiration Handling
 
-    private func handleTokenExpirationWarning(profileName: String, timeUntilExpiry: TimeInterval) {
-        let level: String
-        if timeUntilExpiry <= 0 {
-            level = "expired"
-        } else if timeUntilExpiry <= 60 {
-            level = "critical"
-        } else if timeUntilExpiry <= 300 {
-            level = "warning"
-        } else {
-            return
-        }
-
-        let key = "\(profileName)-\(level)"
+    private func handleTokenExpirationWarning(profileName: String, kind: TokenKind, level: ExpiryWarningLevel, remaining: TimeInterval) {
+        let key = "\(profileName)-\(kind.rawValue)-\(level)"
         if let lastSent = lastNotificationSent[key],
            Date().timeIntervalSince(lastSent) < notificationCooldown {
             return
         }
         lastNotificationSent[key] = Date()
-
-        switch level {
-        case "expired":
-            showTokenExpiredNotification(profileName: profileName)
-        case "critical":
-            showTokenExpiringNotification(profileName: profileName, timeUntilExpiry: timeUntilExpiry, isCritical: true)
-        case "warning":
-            showTokenExpiringNotification(profileName: profileName, timeUntilExpiry: timeUntilExpiry, isCritical: false)
-        default:
-            break
-        }
+        showExpiryNotification(profileName: profileName, kind: kind, level: level, remaining: remaining)
     }
 
     /// Fires once (per cooldown) when a profile enters the yellow reauth state:
@@ -1006,47 +1102,24 @@ class MenuBarManager: NSObject {
         UNUserNotificationCenter.current().add(request) { _ in }
     }
 
-    private func showTokenExpiredNotification(profileName: String) {
+    private func showExpiryNotification(profileName: String, kind: TokenKind, level: ExpiryWarningLevel, remaining: TimeInterval) {
         let content = UNMutableNotificationContent()
         content.title = "Gateway"
-        content.body = "Your AWS SSO session for '\(profileName)' has expired. Please refresh to continue."
-        content.sound = .default
+        content.body = level.message(kind: kind, profileName: profileName, remaining: remaining)
+        content.sound = level == .critical ? .defaultCritical : .default
 
-        let refreshAction = UNNotificationAction(identifier: "refresh-action", title: "Refresh Session", options: [.foreground])
-        let ignoreAction = UNNotificationAction(identifier: "ignore-action", title: "Ignore", options: [])
-        let category = UNNotificationCategory(identifier: "token-expired", actions: [refreshAction, ignoreAction], intentIdentifiers: [])
+        let expired = level == .expired
+        let refreshAction = UNNotificationAction(identifier: "refresh-action", title: expired ? "Refresh Session" : "Refresh Now", options: [.foreground])
+        let dismissAction = expired
+            ? UNNotificationAction(identifier: "ignore-action", title: "Ignore", options: [])
+            : UNNotificationAction(identifier: "remind-later-action", title: "Remind Later", options: [])
+        let categoryId = expired ? "token-expired" : "token-expiring"
+        let category = UNNotificationCategory(identifier: categoryId, actions: [refreshAction, dismissAction], intentIdentifiers: [])
         UNUserNotificationCenter.current().setNotificationCategories([category])
-        content.categoryIdentifier = "token-expired"
+        content.categoryIdentifier = categoryId
         content.userInfo = ["profileName": profileName]
 
-        let request = UNNotificationRequest(identifier: "token-expired-\(profileName)", content: content, trigger: nil)
-        UNUserNotificationCenter.current().add(request) { _ in }
-    }
-
-    private func showTokenExpiringNotification(profileName: String, timeUntilExpiry: TimeInterval, isCritical: Bool) {
-        let minutes = Int(timeUntilExpiry / 60)
-        let seconds = Int(timeUntilExpiry.truncatingRemainder(dividingBy: 60))
-
-        let content = UNMutableNotificationContent()
-        content.title = "Gateway"
-
-        if isCritical {
-            content.body = "Your AWS SSO session for '\(profileName)' expires in \(seconds) seconds!"
-            content.sound = .defaultCritical
-        } else {
-            let timeText = minutes > 0 ? "\(minutes) minute\(minutes == 1 ? "" : "s")" : "\(seconds) seconds"
-            content.body = "Your AWS SSO session for '\(profileName)' expires in \(timeText)."
-            content.sound = .default
-        }
-
-        let refreshAction = UNNotificationAction(identifier: "refresh-action", title: "Refresh Now", options: [.foreground])
-        let remindLaterAction = UNNotificationAction(identifier: "remind-later-action", title: "Remind Later", options: [])
-        let category = UNNotificationCategory(identifier: "token-expiring", actions: [refreshAction, remindLaterAction], intentIdentifiers: [])
-        UNUserNotificationCenter.current().setNotificationCategories([category])
-        content.categoryIdentifier = "token-expiring"
-        content.userInfo = ["profileName": profileName]
-
-        let request = UNNotificationRequest(identifier: "token-expiring-\(profileName)", content: content, trigger: nil)
+        let request = UNNotificationRequest(identifier: "\(categoryId)-\(profileName)-\(kind.rawValue)", content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request) { _ in }
     }
 
