@@ -1,5 +1,5 @@
 """Build Gateway brand files: the cloud-and-keyhole mark, the app icon, and the logo lockups with the
-wordmark outlined from JetBrains Mono Bold.
+wordmark outlined from Outfit SemiBold.
 
 python3 Brand/build_brand.py           writes the SVGs to Brand/svg
 python3 Brand/build_brand.py --png     also renders Brand/png, and the app icon set, the menu bar image and
@@ -17,9 +17,11 @@ from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
+from fontTools.varLib.instancer import instantiateVariableFont
 
 HERE = Path(__file__).parent
-FONT = HERE / "fonts/JetBrainsMono-Bold.ttf"
+FONT = HERE / "fonts/Outfit-Variable.ttf"
+WEIGHT = 600  # SemiBold
 SVG, PNG = HERE / "svg", HERE / "png"
 ASSETS = HERE.parent / "AWS CLI Gateway/Assets.xcassets"
 COMPOSER = ASSETS / "AppIcon.appiconset/aws-cli-gateway-app-icon.icon"  # the Icon Composer file
@@ -27,7 +29,7 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 NAVY, HARBOUR, CREAM, BRASS, DEEP_BRASS = "#122440", "#24456E", "#F3EEE2", "#E8B34B", "#B07A14"
 TITLE = "Gateway"
-TRACKING = -0.03  # the wordmark's letter spacing, in ems
+TRACKING = -0.02  # the wordmark's letter spacing, in ems, as in the duoTemp wordmark
 LOCKUP_W = 361  # the lockup without a panel: duoTemp's and Agent Roost's width, icon and wordmark
 
 # The mark is drawn in a 100-unit box. The cloud is four humps on a rounded base, shrunk about its
@@ -104,23 +106,54 @@ def menu_bar_svg():
 
 
 class Face:
-    """The wordmark font, for outlining text. JetBrains Mono is monospaced, so there is no kerning."""
+    """The wordmark font at its weight, with its pair kerning, for outlining text."""
 
     def __init__(self):
-        self.font = TTFont(FONT)
+        self.font = instantiateVariableFont(TTFont(FONT), {"wght": WEIGHT})
         self.glyphs = self.font.getGlyphSet()
         self.cmap = self.font.getBestCmap()
         self.upm = self.font["head"].unitsPerEm
         self.hmtx = self.font["hmtx"]
         self.cap = self.font["OS/2"].sCapHeight / self.upm
+        self.kerning = self._pairs()
         self.bounds = None  # the ink of everything outlined so far: left, top, right, bottom
+
+    def _pairs(self):
+        """Pair adjustments from GPOS lookup type 2, flattened to a dict; the first value found wins."""
+        pairs = {}
+        if "GPOS" not in self.font:
+            return pairs
+        for lookup in self.font["GPOS"].table.LookupList.Lookup:
+            for sub in lookup.SubTable:
+                if lookup.LookupType == 9:
+                    sub = sub.ExtSubTable
+                if getattr(sub, "LookupType", lookup.LookupType) != 2:
+                    continue
+                first = sub.Coverage.glyphs
+                if sub.Format == 1:
+                    for left, pairset in zip(first, sub.PairSet):
+                        for rec in pairset.PairValueRecord:
+                            pairs.setdefault((left, rec.SecondGlyph), getattr(rec.Value1, "XAdvance", 0) or 0)
+                elif sub.Format == 2:
+                    c1, c2 = sub.ClassDef1.classDefs, sub.ClassDef2.classDefs
+                    seconds = {}
+                    for glyph, cls in c2.items():
+                        seconds.setdefault(cls, []).append(glyph)
+                    for left in first:
+                        row = sub.Class1Record[c1.get(left, 0)]
+                        for cls, rec in enumerate(row.Class2Record):
+                            value = getattr(rec.Value1, "XAdvance", 0) or 0
+                            if value and cls in seconds:
+                                for right in seconds[cls]:
+                                    pairs.setdefault((left, right), value)
+        return pairs
 
     def outline(self, text, x, baseline, size):
         """Path data for `text` starting at x on the baseline, and the x where it ends."""
         scale = size / self.upm
         parts = []
-        for ch in text:
-            name = self.cmap[ord(ch)]
+        names = [self.cmap[ord(ch)] for ch in text]
+        for index, name in enumerate(names):
             pen = SVGPathPen(self.glyphs)
             self.glyphs[name].draw(TransformPen(pen, (scale, 0, 0, -scale, x, baseline)))
             parts.append(pen.getCommands())
@@ -131,6 +164,8 @@ class Face:
                 self.bounds = (l, t, r, b) if self.bounds is None else (
                     min(self.bounds[0], l), min(self.bounds[1], t), max(self.bounds[2], r), max(self.bounds[3], b))
             x += (self.hmtx[name][0] / self.upm + TRACKING) * size
+            if index + 1 < len(names):
+                x += self.kerning.get((name, names[index + 1]), 0) * scale
         return " ".join(p for p in parts if p), x - TRACKING * size
 
 

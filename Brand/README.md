@@ -1,6 +1,6 @@
 # Gateway brand
 
-The icon is a cloud drawn in outline with a keyhole in it. The keyhole's foot comes out through the bottom of the cloud, and the outline stops either side of it with rounded ends, so the keyhole is the way in. The logo pairs it with "Gateway" in JetBrains Mono Bold, outlined.
+The icon is a cloud drawn in outline with a keyhole in it. The keyhole's foot comes out through the bottom of the cloud, and the outline stops either side of it with rounded ends, so the keyhole is the way in. The logo pairs it with "Gateway" in Outfit SemiBold, outlined. Outfit is the typeface for every app logo.
 
 | Colour | Hex | Use |
 |---|---|---|
@@ -16,6 +16,6 @@ The icon is a cloud drawn in outline with a keyhole in it. The keyhole's foot co
 - `AppIcon.appiconset/aws-cli-gateway-app-icon.icon` is the same icon as an Icon Composer file, with the tile and the mark as separate layers. The build uses the PNG set, not this file; open it in Icon Composer to try glass and tinting.
 - The menu bar image is `MenuBarIcon.imageset`: the mark in one colour on a 24 pt canvas. The app loads it as a template, so macOS tints it for light and dark menu bars.
 
-Regenerate the SVGs with `python3 Brand/build_brand.py` (needs fontTools; JetBrains Mono is in `fonts/`, SIL OFL), and the PNGs, the app icon set, the menu bar image and the Icon Composer file too with `--png` (renders with headless Google Chrome and scales with `sips`).
+Regenerate the SVGs with `python3 Brand/build_brand.py` (needs fontTools; Outfit is in `fonts/`, SIL OFL), and the PNGs, the app icon set, the menu bar image and the Icon Composer file too with `--png` (renders with headless Google Chrome and scales with `sips`).
 
-These files are © David McPhearson, all rights reserved, and are not covered by the repository's GPL-3.0 license. The JetBrains Mono font keeps its own SIL Open Font License.
+These files are © David McPhearson, all rights reserved, and are not covered by the repository's GPL-3.0 license. The Outfit font keeps its own SIL Open Font License.
