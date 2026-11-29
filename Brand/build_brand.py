@@ -21,7 +21,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 
 HERE = Path(__file__).parent
 FONT = HERE / "fonts/Outfit-Variable.ttf"
-WEIGHT = 600  # SemiBold
+WEIGHT, SUBTITLE_WEIGHT = 600, 500  # SemiBold for the name, Medium for the subtitle
 SVG, PNG = HERE / "svg", HERE / "png"
 ASSETS = HERE.parent / "AWS CLI Gateway/Assets.xcassets"
 COMPOSER = ASSETS / "AppIcon.appiconset/aws-cli-gateway-app-icon.icon"  # the Icon Composer file
@@ -29,6 +29,7 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 NAVY, HARBOUR, CREAM, BRASS, DEEP_BRASS = "#122440", "#24456E", "#F3EEE2", "#E8B34B", "#B07A14"
 TITLE = "Gateway"
+SUBTITLE = "CLOUD CREDENTIALS"
 TRACKING = -0.02  # the wordmark's letter spacing, in ems, as in the duoTemp wordmark
 LOCKUP_W = 361  # the lockup without a panel: duoTemp's and Agent Roost's width, icon and wordmark
 
@@ -106,10 +107,10 @@ def menu_bar_svg():
 
 
 class Face:
-    """The wordmark font at its weight, with its pair kerning, for outlining text."""
+    """One weight of the wordmark font, with its pair kerning, for outlining text."""
 
-    def __init__(self):
-        self.font = instantiateVariableFont(TTFont(FONT), {"wght": WEIGHT})
+    def __init__(self, weight=WEIGHT):
+        self.font = instantiateVariableFont(TTFont(FONT), {"wght": weight})
         self.glyphs = self.font.getGlyphSet()
         self.cmap = self.font.getBestCmap()
         self.upm = self.font["head"].unitsPerEm
@@ -148,7 +149,7 @@ class Face:
                                     pairs.setdefault((left, right), value)
         return pairs
 
-    def outline(self, text, x, baseline, size):
+    def outline(self, text, x, baseline, size, tracking=TRACKING):
         """Path data for `text` starting at x on the baseline, and the x where it ends."""
         scale = size / self.upm
         parts = []
@@ -163,21 +164,37 @@ class Face:
                 l, t, r, b = box.bounds
                 self.bounds = (l, t, r, b) if self.bounds is None else (
                     min(self.bounds[0], l), min(self.bounds[1], t), max(self.bounds[2], r), max(self.bounds[3], b))
-            x += (self.hmtx[name][0] / self.upm + TRACKING) * size
+            x += (self.hmtx[name][0] / self.upm + tracking) * size
             if index + 1 < len(names):
                 x += self.kerning.get((name, names[index + 1]), 0) * scale
-        return " ".join(p for p in parts if p), x - TRACKING * size
+        return " ".join(p for p in parts if p), x - tracking * size
+
+
+def words(x, middle, size, text, label):
+    """'Gateway' with the subtitle beneath it, spaced out to the name's width, the pair centred on
+    `middle`. The proportions are duoTemp's: a 15 px subtitle 26 px under a 60 px name.
+    Returns the two paths as SVG, the x where the name ends, and the ink's bounds."""
+    name, small = Face(WEIGHT), Face(SUBTITLE_WEIGHT)
+    k = size / 60
+    drop, small_size, inset = 26 * k, 15 * k, 3 * k
+    baseline = middle + (size * name.cap - drop) / 2
+    name_path, end = name.outline(TITLE, x, baseline, size)
+    _, natural = Face(SUBTITLE_WEIGHT).outline(SUBTITLE, 0, 0, small_size, 0)
+    spread = (end - x - inset - natural) / ((len(SUBTITLE) - 1) * small_size)
+    small_path, _ = small.outline(SUBTITLE, x + inset, baseline + drop, small_size, spread)
+    boxes = (name.bounds, small.bounds)
+    bounds = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+    return f'<path d="{name_path}" fill="{text}"/><path d="{small_path}" fill="{label}"/>', end, bounds
 
 
 def lockup_svg(text, background=None):
-    """The rounded icon, then 'Gateway' with its capitals centred on it: the same size and layout as the
+    """The rounded icon, then 'Gateway' and its subtitle centred on it: the same size and layout as the
     duoTemp and Agent Roost lockups, so the three line up as cards. Transparent by default; with a
     background it sits centred on a padded panel, the icon lifted by a soft shadow."""
     icon, gap = 96, 24
-    face = Face()
-    _, end = face.outline(TITLE, 0, 0, 60)
+    _, end = Face().outline(TITLE, 0, 0, 60)
     size = 60 * (LOCKUP_W - icon - gap) / end
-    path, _ = face.outline(TITLE, icon + gap, icon / 2 + size * face.cap / 2, size)
+    text_paths, _, _ = words(icon + gap, icon / 2, size, text, BRASS if text == CREAM else DEEP_BRASS)
     pad_x, pad_y = (64, 40) if background else (0, 0)
     width, height = LOCKUP_W + pad_x * 2, icon + pad_y * 2
     panel, shadow, lift = "", "", ""
@@ -191,27 +208,24 @@ def lockup_svg(text, background=None):
            f'stroke="{CREAM}" stroke-opacity="0.14" stroke-width="4"/>') if text == CREAM else ""
     return svg(width, height, f'{shadow}{panel}<g transform="translate({pad_x} {pad_y})">'
                f'<g{lift}><g transform="scale({icon / 1024})">{tile(1024, corner=226)}{rim}</g></g>'
-               f'<path d="{path}" fill="{text}"/></g>')
+               f'{text_paths}</g>')
 
 
 def logo_svg(cloud, keyhole, text):
-    """The mark without its tile, then 'Gateway' with its capitals centred on the mark, on a
+    """The mark without its tile, then 'Gateway' and its subtitle centred on the mark, on a
     transparent ground. For a page that sets its own background, such as the repository README."""
-    mark_w, gap, size = 92, 22, 58
+    mark_w, gap, size = 92, 22, 54
     mark_h = mark_w * (BOX[3] - BOX[1]) / (BOX[2] - BOX[0])
-    face = Face()
-    path, end = face.outline(TITLE, mark_w + gap, mark_h / 2 + size * face.cap / 2, size)
+    text_paths, end, _ = words(mark_w + gap, mark_h / 2, size, text, keyhole)
     return svg(math.ceil(end), math.ceil(mark_h),
-               f'{placed(cloud, keyhole, mark_w / 2, mark_h / 2, mark_w)}<path d="{path}" fill="{text}"/>')
+               f'{placed(cloud, keyhole, mark_w / 2, mark_h / 2, mark_w)}{text_paths}')
 
 
 def wordmark_svg(text):
-    """The word alone, cropped to the letters, for places that already show the icon."""
-    face = Face()
-    path, _ = face.outline(TITLE, 0, 60, 58)
-    left, top, right, bottom = face.bounds
+    """The name and subtitle alone, cropped to the letters, for places that already show the icon."""
+    text_paths, _, (left, top, right, bottom) = words(0, 50, 58, text, BRASS if text == CREAM else DEEP_BRASS)
     width, height = math.ceil(right - left), math.ceil(bottom - top)
-    return svg(width, height, f'<path d="{path}" fill="{text}"/>', f"{left:.2f} {top:.2f} {width} {height}")
+    return svg(width, height, text_paths, f"{left:.2f} {top:.2f} {width} {height}")
 
 
 def render(svg_path, png_path, scale):
