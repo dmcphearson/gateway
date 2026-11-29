@@ -1,0 +1,224 @@
+"""Build Gateway brand files: the cloud-and-keyhole mark, the app icon, and the logo lockups with the
+wordmark outlined from JetBrains Mono Bold.
+
+python3 Brand/build_brand.py           writes the SVGs to Brand/svg
+python3 Brand/build_brand.py --png     also renders Brand/png, the app icon set and the menu bar image
+                                       in the asset catalogue, with headless Chrome and sips
+"""
+import math
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from fontTools.pens.boundsPen import BoundsPen
+from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.pens.transformPen import TransformPen
+from fontTools.ttLib import TTFont
+
+HERE = Path(__file__).parent
+FONT = HERE / "fonts/JetBrainsMono-Bold.ttf"
+SVG, PNG = HERE / "svg", HERE / "png"
+ASSETS = HERE.parent / "AWS CLI Gateway/Assets.xcassets"
+CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+
+NAVY, HARBOUR, CREAM, BRASS, DEEP_BRASS = "#122440", "#24456E", "#F3EEE2", "#E8B34B", "#B07A14"
+TITLE = "Gateway"
+TRACKING = -0.03  # the wordmark's letter spacing, in ems
+
+# The mark is drawn in a 100-unit box. The cloud is four humps on a rounded base, shrunk about its
+# middle so the outline, which is added outside the shape, stays inside the box.
+HUMPS = [(22, 63, 13), (37, 51, 17), (58, 47, 20), (78, 61, 15)]  # x, y, radius, rising left to right
+BASE = (9, 58, 84, 18, 9)  # x, y, width, height, corner radius
+SHRINK, ABOUT = 0.87, (50, 60)
+LINE = 7.5  # the outline's width before shrinking
+GAP = (33.2, 66.8)  # where the outline stops either side of the keyhole
+KEYHOLE = '<circle cx="50" cy="57" r="10"/><path d="M45.6 63 41 85h18l-4.6-22z"/>'
+BOX = (7.8, 24.8, 93.9, 85.0)  # the mark's ink: left, top, right, bottom
+
+
+def mark(cloud, keyhole, prefix=""):
+    """The mark in its 100-unit box. The outline is a mask: the cloud grown by LINE, minus the cloud,
+    minus a gap at the bottom for the keyhole. Each end of the outline at the gap gets a round cap."""
+    shape = "".join(f'<circle cx="{x}" cy="{y}" r="{r}"/>' for x, y, r in HUMPS)
+    shape += '<rect x="{}" y="{}" width="{}" height="{}" rx="{}"/>'.format(*BASE)
+    ax, ay = ABOUT
+    cap = LINE * SHRINK / 2
+    cap_y = ay + (BASE[1] + BASE[3] - ay) * SHRINK + cap
+    caps = "".join(f'<circle cx="{x}" cy="{cap_y:.2f}" r="{cap:.2f}"/>' for x in GAP)
+    return (f'<mask id="{prefix}line" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">'
+            f'<g transform="translate({ax} {ay}) scale({SHRINK}) translate({-ax} {-ay})">'
+            f'<g fill="#fff" stroke="#fff" stroke-width="{LINE * 2}" stroke-linejoin="round">{shape}</g>'
+            f'<g fill="#000">{shape}</g></g>'
+            f'<rect x="{GAP[0]}" y="70" width="{GAP[1] - GAP[0]:.1f}" height="25" fill="#000"/></mask>'
+            f'<rect width="100" height="100" fill="{cloud}" mask="url(#{prefix}line)"/>'
+            f'<g fill="{cloud}">{caps}</g><g fill="{keyhole}">{KEYHOLE}</g>')
+
+
+def placed(cloud, keyhole, cx, cy, width, prefix=""):
+    """The mark scaled to `width` with the middle of its ink at (cx, cy)."""
+    left, top, right, bottom = BOX
+    scale = width / (right - left)
+    x, y = cx - (left + right) / 2 * scale, cy - (top + bottom) / 2 * scale
+    return f'<g transform="translate({x:.2f} {y:.2f}) scale({scale:.4f})">{mark(cloud, keyhole, prefix)}</g>'
+
+
+def tile(size, inset=0, corner=0, prefix=""):
+    """The Harbour tile with the mark on it: a square of `size`, optionally inset with rounded corners."""
+    side = size - inset * 2
+    return (f'<defs><linearGradient id="{prefix}harbour" x1="0" y1="0" x2="0" y2="1">'
+            f'<stop offset="0" stop-color="{HARBOUR}"/><stop offset="1" stop-color="{NAVY}"/></linearGradient></defs>'
+            f'<rect x="{inset}" y="{inset}" width="{side}" height="{side}" rx="{corner}" fill="url(#{prefix}harbour)"/>'
+            + placed(CREAM, BRASS, size / 2, size / 2, side * 0.62, prefix))
+
+
+def svg(width, height, body, view=None):
+    view = view or f"0 0 {width} {height}"
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="{view}">'
+            f"<title>{TITLE}</title>{body}</svg>\n")
+
+
+def icon_svg(size, rounded=False):
+    """The icon as a full square, or with rounded corners for press and social posts."""
+    return svg(size, size, tile(1024, corner=226 if rounded else 0), "0 0 1024 1024")
+
+
+def app_icon_svg():
+    """The macOS app icon on Apple's 1024 px grid: an 824 px rounded tile with its drop shadow."""
+    shadow = ('<filter id="lift" x="-20%" y="-20%" width="140%" height="150%">'
+              '<feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000" flood-opacity="0.3"/></filter>')
+    return svg(1024, 1024, f'<defs>{shadow}</defs><g filter="url(#lift)">{tile(1024, inset=100, corner=185)}</g>')
+
+
+def menu_bar_svg():
+    """The menu bar image: the mark in one colour on a 24 pt canvas, which macOS tints as a template."""
+    return svg(24, 24, placed("#000", "#000", 12, 12, 22))
+
+
+class Face:
+    """The wordmark font, for outlining text. JetBrains Mono is monospaced, so there is no kerning."""
+
+    def __init__(self):
+        self.font = TTFont(FONT)
+        self.glyphs = self.font.getGlyphSet()
+        self.cmap = self.font.getBestCmap()
+        self.upm = self.font["head"].unitsPerEm
+        self.hmtx = self.font["hmtx"]
+        self.cap = self.font["OS/2"].sCapHeight / self.upm
+        self.bounds = None  # the ink of everything outlined so far: left, top, right, bottom
+
+    def outline(self, text, x, baseline, size):
+        """Path data for `text` starting at x on the baseline, and the x where it ends."""
+        scale = size / self.upm
+        parts = []
+        for ch in text:
+            name = self.cmap[ord(ch)]
+            pen = SVGPathPen(self.glyphs)
+            self.glyphs[name].draw(TransformPen(pen, (scale, 0, 0, -scale, x, baseline)))
+            parts.append(pen.getCommands())
+            box = BoundsPen(self.glyphs)
+            self.glyphs[name].draw(TransformPen(box, (scale, 0, 0, -scale, x, baseline)))
+            if box.bounds:
+                l, t, r, b = box.bounds
+                self.bounds = (l, t, r, b) if self.bounds is None else (
+                    min(self.bounds[0], l), min(self.bounds[1], t), max(self.bounds[2], r), max(self.bounds[3], b))
+            x += (self.hmtx[name][0] / self.upm + TRACKING) * size
+        return " ".join(p for p in parts if p), x - TRACKING * size
+
+
+def lockup_svg(cloud, keyhole, text, background=None):
+    """The mark, then 'Gateway' with its capitals centred on the mark. Transparent by default; with a
+    background it sits centred on a padded panel."""
+    mark_w, gap, size = 92, 22, 58
+    mark_h = mark_w * (BOX[3] - BOX[1]) / (BOX[2] - BOX[0])
+    face = Face()
+    path, end = face.outline(TITLE, mark_w + gap, mark_h / 2 + size * face.cap / 2, size)
+    content_w, content_h = math.ceil(end), math.ceil(mark_h)
+    pad_x, pad_y = (64, 44) if background else (0, 0)
+    width, height = content_w + pad_x * 2, content_h + pad_y * 2
+    panel = f'<rect width="{width}" height="{height}" fill="{background}"/>' if background else ""
+    return svg(width, height, f'{panel}<g transform="translate({pad_x} {pad_y})">'
+               f'{placed(cloud, keyhole, mark_w / 2, mark_h / 2, mark_w)}<path d="{path}" fill="{text}"/></g>')
+
+
+def wordmark_svg(text):
+    """The word alone, cropped to the letters, for places that already show the icon."""
+    face = Face()
+    path, _ = face.outline(TITLE, 0, 60, 58)
+    left, top, right, bottom = face.bounds
+    width, height = math.ceil(right - left), math.ceil(bottom - top)
+    return svg(width, height, f'<path d="{path}" fill="{text}"/>', f"{left:.2f} {top:.2f} {width} {height}")
+
+
+def render(svg_path, png_path, scale):
+    """Screenshot an SVG at its own size times scale, on a transparent page, with headless Chrome."""
+    w, h = (int(float(v)) for v in re.search(r'width="([\d.]+)" height="([\d.]+)"', svg_path.read_text()).groups())
+    with tempfile.TemporaryDirectory() as profile:
+        subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={profile}",
+                        f"--window-size={w},{h}", f"--force-device-scale-factor={scale}",
+                        "--default-background-color=00000000", f"--screenshot={png_path}", svg_path.as_uri()],
+                       check=True, capture_output=True)
+
+
+def resized(source, target, pixels):
+    """A square PNG scaled down to `pixels` with sips."""
+    subprocess.run(["sips", "-z", str(pixels), str(pixels), str(source), "--out", str(target)],
+                   check=True, capture_output=True)
+
+
+def write_app_assets(work):
+    """The app icon at every size the asset catalogue lists, and the menu bar image at 1x, 2x and 3x."""
+    master = work / "app-icon.png"
+    (work / "app-icon.svg").write_text(app_icon_svg())
+    render(work / "app-icon.svg", master, 1)
+    icons = ASSETS / "AppIcon.appiconset"
+    for points in (16, 32, 128, 256, 512):
+        for scale in (1, 2):
+            # The catalogue names the largest file by its pixels, not as 512 at 2x.
+            stem = "1024x1024@1x" if (points, scale) == (512, 2) else f"{points}x{points}@{scale}x"
+            resized(master, icons / f"aws-cli-gateway-app-icon-iOS-Default-{stem}.png", points * scale)
+
+    # Chrome won't open a 24 px window, so the menu bar image is rendered large and scaled down.
+    large = work / "menu-bar.png"
+    (work / "menu-bar.svg").write_text(menu_bar_svg())
+    render(work / "menu-bar.svg", large, 30)
+    bar = ASSETS / "MenuBarIcon.imageset"
+    for scale, name in ((1, "MenuBarIcon.png"), (2, "MenuBarIcon@2x.png"), (3, "MenuBarIcon@3x.png")):
+        resized(large, bar / name, 24 * scale)
+
+
+def main():
+    SVG.mkdir(parents=True, exist_ok=True)
+    on_dark, on_light = (CREAM, BRASS, CREAM), (NAVY, DEEP_BRASS, NAVY)
+    files = {
+        "gateway-icon.svg": icon_svg(1024),
+        "gateway-icon-rounded.svg": icon_svg(512, rounded=True),
+        "gateway-mark-on-dark.svg": svg(86, 60, placed(CREAM, BRASS, 43, 30, 86)),
+        "gateway-mark-on-light.svg": svg(86, 60, placed(NAVY, DEEP_BRASS, 43, 30, 86)),
+        "gateway-lockup-on-dark.svg": lockup_svg(*on_dark),
+        "gateway-lockup-on-light.svg": lockup_svg(*on_light),
+        "gateway-lockup-dark.svg": lockup_svg(*on_dark, background=NAVY),
+        "gateway-lockup-light.svg": lockup_svg(*on_light, background=CREAM),
+        "gateway-wordmark-on-dark.svg": wordmark_svg(CREAM),
+        "gateway-wordmark-on-light.svg": wordmark_svg(NAVY),
+    }
+    for name, text in files.items():
+        (SVG / name).write_text(text)
+    print(f"[brand] Wrote {len(files)} SVGs to {SVG}")
+    if "--png" in sys.argv:
+        PNG.mkdir(parents=True, exist_ok=True)
+        renders = [("gateway-icon.svg", "gateway-icon-1024.png", 1),
+                   ("gateway-icon-rounded.svg", "gateway-icon-rounded-512.png", 1)]
+        renders += [(f"gateway-lockup-{v}.svg", f"gateway-lockup-{v}@2x.png", 2)
+                    for v in ("dark", "light", "on-dark", "on-light")]
+        for source, target, scale in renders:
+            render(SVG / source, PNG / target, scale)
+        print(f"[brand] Rendered {len(renders)} PNGs to {PNG}")
+        with tempfile.TemporaryDirectory() as work:
+            write_app_assets(Path(work))
+        print(f"[brand] Wrote the app icon set and the menu bar image to {ASSETS}")
+
+
+if __name__ == "__main__":
+    main()

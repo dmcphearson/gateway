@@ -1,0 +1,20 @@
+# Gateway brand
+
+The icon is a cloud drawn in outline with a keyhole in it. The keyhole's foot comes out through the bottom of the cloud, and the outline stops either side of it with rounded ends, so the keyhole is the way in. The logo pairs it with "Gateway" in JetBrains Mono Bold, outlined.
+
+| Colour | Hex | Use |
+|---|---|---|
+| Navy | `#122440` | Bottom of the icon tile, dark backgrounds, the cloud and text on light |
+| Harbour blue | `#24456E` | Top of the icon tile |
+| Cream | `#F3EEE2` | The cloud and text on dark, light backgrounds |
+| Brass | `#E8B34B` | The keyhole on dark |
+| Deep brass | `#B07A14` | The keyhole on light |
+
+- `svg/`: the icon (square) and a rounded preview, for press and social posts. `gateway-mark-on-dark` and `-on-light` are the cloud and keyhole alone. Lockups come two ways: `gateway-lockup-dark` and `-light` sit on a navy or cream panel, ready to use as they are; `-on-dark` and `-on-light` are transparent, for placing on your own background. `gateway-wordmark-on-dark` and `-on-light` are the word alone, for places that already show the icon. Text is outlined, so no font is needed.
+- `png/`: the icon at 1024 px, the rounded preview at 512 px, and each lockup at twice its SVG size.
+- The app icon is `AppIcon.appiconset` in the asset catalogue: the tile on Apple's 1024 px grid with its drop shadow, at every size macOS asks for.
+- The menu bar image is `MenuBarIcon.imageset`: the mark in one colour on a 24 pt canvas. The app loads it as a template, so macOS tints it for light and dark menu bars.
+
+Regenerate the SVGs with `python3 Brand/build_brand.py` (needs fontTools; JetBrains Mono is in `fonts/`, SIL OFL), and the PNGs, the app icon set and the menu bar image too with `--png` (renders with headless Google Chrome and scales with `sips`).
+
+These files are © David McPhearson, all rights reserved, and are not covered by the repository's GPL-3.0 license. The JetBrains Mono font keeps its own SIL Open Font License.
