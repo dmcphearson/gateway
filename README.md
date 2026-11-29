@@ -135,8 +135,10 @@ Features I'm exploring for future releases:
 
 ## Contributing
 
-Contributions are welcome. Please open an issue or pull request.
+Issues and suggestions are welcome. Pull requests aren't accepted yet: code contributions will need a contributor license agreement, which isn't set up.
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE). If you redistribute it, include the [NOTICE](NOTICE) file. AWS is a trademark of Amazon.com, Inc. or its affiliates; this project is not affiliated with or endorsed by Amazon.
+The source code is licensed under the [GNU General Public License v3.0 only](LICENSE) (GPL-3.0-only). Copyright (c) 2025 David McPhearson. You may use, modify and redistribute it, but anything you distribute that is based on it must also be released under GPL-3.0 with its source. Releases up to v1.0.5 remain under the Apache License 2.0.
+
+AWS is a trademark of Amazon.com, Inc. or its affiliates; this project is not affiliated with or endorsed by Amazon.
