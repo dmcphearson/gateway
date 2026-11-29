@@ -28,6 +28,7 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 NAVY, HARBOUR, CREAM, BRASS, DEEP_BRASS = "#122440", "#24456E", "#F3EEE2", "#E8B34B", "#B07A14"
 TITLE = "Gateway"
 TRACKING = -0.03  # the wordmark's letter spacing, in ems
+LOCKUP_W = 361  # the lockup without a panel: duoTemp's and Agent Roost's width, icon and wordmark
 
 # The mark is drawn in a 100-unit box. The cloud is four humps on a rounded base, shrunk about its
 # middle so the outline, which is added outside the shape, stays inside the box.
@@ -133,19 +134,40 @@ class Face:
         return " ".join(p for p in parts if p), x - TRACKING * size
 
 
-def lockup_svg(cloud, keyhole, text, background=None):
-    """The mark, then 'Gateway' with its capitals centred on the mark. Transparent by default; with a
-    background it sits centred on a padded panel."""
+def lockup_svg(text, background=None):
+    """The rounded icon, then 'Gateway' with its capitals centred on it: the same size and layout as the
+    duoTemp and Agent Roost lockups, so the three line up as cards. Transparent by default; with a
+    background it sits centred on a padded panel, the icon lifted by a soft shadow."""
+    icon, gap = 96, 24
+    face = Face()
+    _, end = face.outline(TITLE, 0, 0, 60)
+    size = 60 * (LOCKUP_W - icon - gap) / end
+    path, _ = face.outline(TITLE, icon + gap, icon / 2 + size * face.cap / 2, size)
+    pad_x, pad_y = (64, 40) if background else (0, 0)
+    width, height = LOCKUP_W + pad_x * 2, icon + pad_y * 2
+    panel, shadow, lift = "", "", ""
+    if background:
+        panel = f'<rect width="{width}" height="{height}" fill="{background}"/>'
+        shadow = ('<defs><filter id="lift" x="-30%" y="-30%" width="160%" height="170%">'
+                  '<feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#000" flood-opacity="0.3"/></filter></defs>')
+        lift = ' filter="url(#lift)"'
+    # on dark grounds the navy tile needs a hairline to keep its edge
+    rim = (f'<rect x="2" y="2" width="1020" height="1020" rx="224" fill="none" '
+           f'stroke="{CREAM}" stroke-opacity="0.14" stroke-width="4"/>') if text == CREAM else ""
+    return svg(width, height, f'{shadow}{panel}<g transform="translate({pad_x} {pad_y})">'
+               f'<g{lift}><g transform="scale({icon / 1024})">{tile(1024, corner=226)}{rim}</g></g>'
+               f'<path d="{path}" fill="{text}"/></g>')
+
+
+def logo_svg(cloud, keyhole, text):
+    """The mark without its tile, then 'Gateway' with its capitals centred on the mark, on a
+    transparent ground. For a page that sets its own background, such as the repository README."""
     mark_w, gap, size = 92, 22, 58
     mark_h = mark_w * (BOX[3] - BOX[1]) / (BOX[2] - BOX[0])
     face = Face()
     path, end = face.outline(TITLE, mark_w + gap, mark_h / 2 + size * face.cap / 2, size)
-    content_w, content_h = math.ceil(end), math.ceil(mark_h)
-    pad_x, pad_y = (64, 44) if background else (0, 0)
-    width, height = content_w + pad_x * 2, content_h + pad_y * 2
-    panel = f'<rect width="{width}" height="{height}" fill="{background}"/>' if background else ""
-    return svg(width, height, f'{panel}<g transform="translate({pad_x} {pad_y})">'
-               f'{placed(cloud, keyhole, mark_w / 2, mark_h / 2, mark_w)}<path d="{path}" fill="{text}"/></g>')
+    return svg(math.ceil(end), math.ceil(mark_h),
+               f'{placed(cloud, keyhole, mark_w / 2, mark_h / 2, mark_w)}<path d="{path}" fill="{text}"/>')
 
 
 def wordmark_svg(text):
@@ -220,10 +242,12 @@ def main():
         "gateway-icon-rounded.svg": icon_svg(512, rounded=True),
         "gateway-mark-on-dark.svg": svg(86, 60, placed(CREAM, BRASS, 43, 30, 86)),
         "gateway-mark-on-light.svg": svg(86, 60, placed(NAVY, DEEP_BRASS, 43, 30, 86)),
-        "gateway-lockup-on-dark.svg": lockup_svg(*on_dark),
-        "gateway-lockup-on-light.svg": lockup_svg(*on_light),
-        "gateway-lockup-dark.svg": lockup_svg(*on_dark, background=NAVY),
-        "gateway-lockup-light.svg": lockup_svg(*on_light, background=CREAM),
+        "gateway-lockup-on-dark.svg": lockup_svg(CREAM),
+        "gateway-lockup-on-light.svg": lockup_svg(NAVY),
+        "gateway-lockup-dark.svg": lockup_svg(CREAM, background=NAVY),
+        "gateway-lockup-light.svg": lockup_svg(NAVY, background=CREAM),
+        "gateway-logo-on-dark.svg": logo_svg(*on_dark),
+        "gateway-logo-on-light.svg": logo_svg(*on_light),
         "gateway-wordmark-on-dark.svg": wordmark_svg(CREAM),
         "gateway-wordmark-on-light.svg": wordmark_svg(NAVY),
     }
@@ -236,6 +260,7 @@ def main():
                    ("gateway-icon-rounded.svg", "gateway-icon-rounded-512.png", 1)]
         renders += [(f"gateway-lockup-{v}.svg", f"gateway-lockup-{v}@2x.png", 2)
                     for v in ("dark", "light", "on-dark", "on-light")]
+        renders += [(f"gateway-logo-{v}.svg", f"gateway-logo-{v}@2x.png", 2) for v in ("on-dark", "on-light")]
         for source, target, scale in renders:
             render(SVG / source, PNG / target, scale)
         print(f"[brand] Rendered {len(renders)} PNGs to {PNG}")

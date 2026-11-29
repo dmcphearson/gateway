@@ -2,8 +2,8 @@
 
 <p align="center">
     <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="Brand/svg/gateway-lockup-on-dark.svg">
-        <img src="Brand/svg/gateway-lockup-on-light.svg" alt="Gateway" width="320">
+        <source media="(prefers-color-scheme: dark)" srcset="Brand/svg/gateway-logo-on-dark.svg">
+        <img src="Brand/svg/gateway-logo-on-light.svg" alt="Gateway" width="320">
     </picture>
 </p>
 

@@ -10,8 +10,8 @@ The icon is a cloud drawn in outline with a keyhole in it. The keyhole's foot co
 | Brass | `#E8B34B` | The keyhole on dark |
 | Deep brass | `#B07A14` | The keyhole on light |
 
-- `svg/`: the icon (square) and a rounded preview, for press and social posts. `gateway-mark-on-dark` and `-on-light` are the cloud and keyhole alone. Lockups come two ways: `gateway-lockup-dark` and `-light` sit on a navy or cream panel, ready to use as they are; `-on-dark` and `-on-light` are transparent, for placing on your own background. `gateway-wordmark-on-dark` and `-on-light` are the word alone, for places that already show the icon. Text is outlined, so no font is needed.
-- `png/`: the icon at 1024 px, the rounded preview at 512 px, and each lockup at twice its SVG size.
+- `svg/`: the icon (square) and a rounded preview, for press and social posts. `gateway-mark-on-dark` and `-on-light` are the cloud and keyhole alone. A lockup is the icon and the name set together as one image, the same size as the duoTemp and Agent Roost lockups so they line up as cards. Lockups come two ways: `gateway-lockup-dark` and `-light` sit on a navy or cream panel, ready to use as they are; `-on-dark` and `-on-light` are transparent, for placing on your own background. `gateway-logo-on-dark` and `-on-light` are the mark without its tile beside the name, as in the repository README. `gateway-wordmark-on-dark` and `-on-light` are the word alone, for places that already show the icon. Text is outlined, so no font is needed.
+- `png/`: the icon at 1024 px, the rounded preview at 512 px, and each lockup and logo at twice its SVG size.
 - The app icon is `AppIcon.appiconset` in the asset catalogue: the tile on Apple's 1024 px grid with its drop shadow, at every size macOS asks for.
 - `AppIcon.appiconset/aws-cli-gateway-app-icon.icon` is the same icon as an Icon Composer file, with the tile and the mark as separate layers. The build uses the PNG set, not this file; open it in Icon Composer to try glass and tinting.
 - The menu bar image is `MenuBarIcon.imageset`: the mark in one colour on a 24 pt canvas. The app loads it as a template, so macOS tints it for light and dark menu bars.
