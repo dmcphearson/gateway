@@ -9,9 +9,9 @@
 /* Begin PBXBuildFile section */
 		0E202B614C324AB0AF9B2144 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7A2FC4B30944F839547EAF5 /* SettingsView.swift */; };
 		1A1EA61B2D9861FB00294D9A /* SSOTokenManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A1EA61A2D9861F500294D9A /* SSOTokenManager.swift */; };
-		1A430D432D9787E60030579F /* AWS_CLI_GatewayUITestsLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A430D412D9787E60030579F /* AWS_CLI_GatewayUITestsLaunchTests.swift */; };
-		1A430D452D9787E60030579F /* AWS_CLI_GatewayUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A430D402D9787E60030579F /* AWS_CLI_GatewayUITests.swift */; };
-		1A430D472D9787E60030579F /* AWS_CLI_GatewayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A430D3E2D9787E60030579F /* AWS_CLI_GatewayTests.swift */; };
+		1A430D432D9787E60030579F /* GatewayUITestsLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A430D412D9787E60030579F /* GatewayUITestsLaunchTests.swift */; };
+		1A430D452D9787E60030579F /* GatewayUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A430D402D9787E60030579F /* GatewayUITests.swift */; };
+		1A430D472D9787E60030579F /* GatewayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A430D3E2D9787E60030579F /* GatewayTests.swift */; };
 		1A7BC9F02D9C991B003A4C1D /* ScriptManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A7BC9ED2D9C9918003A4C1D /* ScriptManager.swift */; };
 		1A96BB622D78823700C64C80 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1A96BB4E2D78823700C64C80 /* Preview Assets.xcassets */; };
 		1A96BB632D78823700C64C80 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1A96BB522D78823700C64C80 /* Assets.xcassets */; };
@@ -21,7 +21,7 @@
 		1A96BB6C2D78823700C64C80 /* WindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A96BB602D78823700C64C80 /* WindowManager.swift */; };
 		1A96BB6D2D78823700C64C80 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A96BB572D78823700C64C80 /* Constants.swift */; };
 		1A96BB6E2D78823700C64C80 /* SessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A96BB5D2D78823700C64C80 /* SessionManager.swift */; };
-		1A96BB6F2D78823700C64C80 /* AWS_CLI_GatewayApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A96BB542D78823700C64C80 /* AWS_CLI_GatewayApp.swift */; };
+		1A96BB6F2D78823700C64C80 /* GatewayApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A96BB542D78823700C64C80 /* GatewayApp.swift */; };
 		1A96BB702D78823700C64C80 /* CommandRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A96BB552D78823700C64C80 /* CommandRunner.swift */; };
 		1A96BB712D78823700C64C80 /* MenuBarManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A96BB5A2D78823700C64C80 /* MenuBarManager.swift */; };
 		1A96BB722D78823700C64C80 /* AddProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A96BB502D78823700C64C80 /* AddProfileView.swift */; };
@@ -54,16 +54,16 @@
 
 /* Begin PBXFileReference section */
 		1A1EA61A2D9861F500294D9A /* SSOTokenManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSOTokenManager.swift; sourceTree = "<group>"; };
-		1A430D3E2D9787E60030579F /* AWS_CLI_GatewayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AWS_CLI_GatewayTests.swift; sourceTree = "<group>"; };
-		1A430D402D9787E60030579F /* AWS_CLI_GatewayUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AWS_CLI_GatewayUITests.swift; sourceTree = "<group>"; };
-		1A430D412D9787E60030579F /* AWS_CLI_GatewayUITestsLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AWS_CLI_GatewayUITestsLaunchTests.swift; sourceTree = "<group>"; };
+		1A430D3E2D9787E60030579F /* GatewayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GatewayTests.swift; sourceTree = "<group>"; };
+		1A430D402D9787E60030579F /* GatewayUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GatewayUITests.swift; sourceTree = "<group>"; };
+		1A430D412D9787E60030579F /* GatewayUITestsLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GatewayUITestsLaunchTests.swift; sourceTree = "<group>"; };
 		1A7BC9ED2D9C9918003A4C1D /* ScriptManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptManager.swift; sourceTree = "<group>"; };
 		1A96BB4E2D78823700C64C80 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
 		1A96BB502D78823700C64C80 /* AddProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddProfileView.swift; sourceTree = "<group>"; };
 		1A96BB512D78823700C64C80 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		1A96BB522D78823700C64C80 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		1A96BB532D78823700C64C80 /* AWS_CLI_Gateway.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AWS_CLI_Gateway.entitlements; sourceTree = "<group>"; };
-		1A96BB542D78823700C64C80 /* AWS_CLI_GatewayApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AWS_CLI_GatewayApp.swift; sourceTree = "<group>"; };
+		1A96BB532D78823700C64C80 /* Gateway.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Gateway.entitlements; sourceTree = "<group>"; };
+		1A96BB542D78823700C64C80 /* GatewayApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GatewayApp.swift; sourceTree = "<group>"; };
 		1A96BB552D78823700C64C80 /* CommandRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandRunner.swift; sourceTree = "<group>"; };
 		1A96BB562D78823700C64C80 /* ConfigManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigManager.swift; sourceTree = "<group>"; };
 		1A96BB572D78823700C64C80 /* Constants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Constants.swift; sourceTree = "<group>"; };
@@ -73,9 +73,9 @@
 		1A96BB602D78823700C64C80 /* WindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowManager.swift; sourceTree = "<group>"; };
 		1A96BB952D7B429800C64C80 /* ProfileHistoryManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileHistoryManager.swift; sourceTree = "<group>"; };
 		1A97FA732D765E300059C29D /* Gateway.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gateway.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		1A97FA842D765E310059C29D /* AWS CLI GatewayTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "AWS CLI GatewayTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
-		1A97FA8E2D765E310059C29D /* AWS CLI GatewayUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "AWS CLI GatewayUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
-		1ACB671D2E7889B1002EA9F1 /* AWS CLI GatewayRelease.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "AWS CLI GatewayRelease.entitlements"; sourceTree = "<group>"; };
+		1A97FA842D765E310059C29D /* GatewayTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "GatewayTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		1A97FA8E2D765E310059C29D /* GatewayUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "GatewayUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		1ACB671D2E7889B1002EA9F1 /* GatewayRelease.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "GatewayRelease.entitlements"; sourceTree = "<group>"; };
 		71F92D750D5F4EA58B1DAE73 /* ProfileSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileSession.swift; sourceTree = "<group>"; };
 		7E03473DE2B9418B8915E45F /* AppProfileBindingManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppProfileBindingManager.swift; sourceTree = "<group>"; };
 		E7A2FC4B30944F839547EAF5 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
@@ -108,21 +108,21 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		1A430D3F2D9787E60030579F /* AWS CLI GatewayTests */ = {
+		1A430D3F2D9787E60030579F /* GatewayTests */ = {
 			isa = PBXGroup;
 			children = (
-				1A430D3E2D9787E60030579F /* AWS_CLI_GatewayTests.swift */,
+				1A430D3E2D9787E60030579F /* GatewayTests.swift */,
 			);
-			path = "AWS CLI GatewayTests";
+			path = "GatewayTests";
 			sourceTree = "<group>";
 		};
-		1A430D422D9787E60030579F /* AWS CLI GatewayUITests */ = {
+		1A430D422D9787E60030579F /* GatewayUITests */ = {
 			isa = PBXGroup;
 			children = (
-				1A430D402D9787E60030579F /* AWS_CLI_GatewayUITests.swift */,
-				1A430D412D9787E60030579F /* AWS_CLI_GatewayUITestsLaunchTests.swift */,
+				1A430D402D9787E60030579F /* GatewayUITests.swift */,
+				1A430D412D9787E60030579F /* GatewayUITestsLaunchTests.swift */,
 			);
-			path = "AWS CLI GatewayUITests";
+			path = "GatewayUITests";
 			sourceTree = "<group>";
 		};
 		1A96BB4F2D78823700C64C80 /* Preview Content */ = {
@@ -133,16 +133,16 @@
 			path = "Preview Content";
 			sourceTree = "<group>";
 		};
-		1A96BB612D78823700C64C80 /* AWS CLI Gateway */ = {
+		1A96BB612D78823700C64C80 /* Gateway */ = {
 			isa = PBXGroup;
 			children = (
-				1ACB671D2E7889B1002EA9F1 /* AWS CLI GatewayRelease.entitlements */,
+				1ACB671D2E7889B1002EA9F1 /* GatewayRelease.entitlements */,
 				1A96BB4F2D78823700C64C80 /* Preview Content */,
 				1A96BB502D78823700C64C80 /* AddProfileView.swift */,
 				1A96BB512D78823700C64C80 /* AppDelegate.swift */,
 				1A96BB522D78823700C64C80 /* Assets.xcassets */,
-				1A96BB532D78823700C64C80 /* AWS_CLI_Gateway.entitlements */,
-				1A96BB542D78823700C64C80 /* AWS_CLI_GatewayApp.swift */,
+				1A96BB532D78823700C64C80 /* Gateway.entitlements */,
+				1A96BB542D78823700C64C80 /* GatewayApp.swift */,
 				1A96BB552D78823700C64C80 /* CommandRunner.swift */,
 				1A96BB562D78823700C64C80 /* ConfigManager.swift */,
 				1A96BB572D78823700C64C80 /* Constants.swift */,
@@ -158,15 +158,15 @@
 				1A96BB602D78823700C64C80 /* WindowManager.swift */,
 				1A1EA61A2D9861F500294D9A /* SSOTokenManager.swift */,
 			);
-			path = "AWS CLI Gateway";
+			path = "Gateway";
 			sourceTree = "<group>";
 		};
 		1A97FA6A2D765E300059C29D = {
 			isa = PBXGroup;
 			children = (
-				1A430D3F2D9787E60030579F /* AWS CLI GatewayTests */,
-				1A430D422D9787E60030579F /* AWS CLI GatewayUITests */,
-				1A96BB612D78823700C64C80 /* AWS CLI Gateway */,
+				1A430D3F2D9787E60030579F /* GatewayTests */,
+				1A430D422D9787E60030579F /* GatewayUITests */,
+				1A96BB612D78823700C64C80 /* Gateway */,
 				5C1A0E7B2F0A4D3E00C0FFEE /* Signing.xcconfig */,
 				1A97FA742D765E300059C29D /* Products */,
 			);
@@ -176,8 +176,8 @@
 			isa = PBXGroup;
 			children = (
 				1A97FA732D765E300059C29D /* Gateway.app */,
-				1A97FA842D765E310059C29D /* AWS CLI GatewayTests.xctest */,
-				1A97FA8E2D765E310059C29D /* AWS CLI GatewayUITests.xctest */,
+				1A97FA842D765E310059C29D /* GatewayTests.xctest */,
+				1A97FA8E2D765E310059C29D /* GatewayUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -185,9 +185,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		1A97FA722D765E300059C29D /* AWS CLI Gateway */ = {
+		1A97FA722D765E300059C29D /* Gateway */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 1A97FA982D765E310059C29D /* Build configuration list for PBXNativeTarget "AWS CLI Gateway" */;
+			buildConfigurationList = 1A97FA982D765E310059C29D /* Build configuration list for PBXNativeTarget "Gateway" */;
 			buildPhases = (
 				1A97FA6F2D765E300059C29D /* Sources */,
 				1A97FA702D765E300059C29D /* Frameworks */,
@@ -197,16 +197,16 @@
 			);
 			dependencies = (
 			);
-			name = "AWS CLI Gateway";
+			name = "Gateway";
 			packageProductDependencies = (
 			);
 			productName = "AWS SSO Gateway";
 			productReference = 1A97FA732D765E300059C29D /* Gateway.app */;
 			productType = "com.apple.product-type.application";
 		};
-		1A97FA832D765E310059C29D /* AWS CLI GatewayTests */ = {
+		1A97FA832D765E310059C29D /* GatewayTests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 1A97FA9B2D765E310059C29D /* Build configuration list for PBXNativeTarget "AWS CLI GatewayTests" */;
+			buildConfigurationList = 1A97FA9B2D765E310059C29D /* Build configuration list for PBXNativeTarget "GatewayTests" */;
 			buildPhases = (
 				1A97FA802D765E310059C29D /* Sources */,
 				1A97FA812D765E310059C29D /* Frameworks */,
@@ -217,16 +217,16 @@
 			dependencies = (
 				1A97FA862D765E310059C29D /* PBXTargetDependency */,
 			);
-			name = "AWS CLI GatewayTests";
+			name = "GatewayTests";
 			packageProductDependencies = (
 			);
 			productName = "AWS SSO GatewayTests";
-			productReference = 1A97FA842D765E310059C29D /* AWS CLI GatewayTests.xctest */;
+			productReference = 1A97FA842D765E310059C29D /* GatewayTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
-		1A97FA8D2D765E310059C29D /* AWS CLI GatewayUITests */ = {
+		1A97FA8D2D765E310059C29D /* GatewayUITests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 1A97FA9E2D765E310059C29D /* Build configuration list for PBXNativeTarget "AWS CLI GatewayUITests" */;
+			buildConfigurationList = 1A97FA9E2D765E310059C29D /* Build configuration list for PBXNativeTarget "GatewayUITests" */;
 			buildPhases = (
 				1A97FA8A2D765E310059C29D /* Sources */,
 				1A97FA8B2D765E310059C29D /* Frameworks */,
@@ -237,11 +237,11 @@
 			dependencies = (
 				1A97FA902D765E310059C29D /* PBXTargetDependency */,
 			);
-			name = "AWS CLI GatewayUITests";
+			name = "GatewayUITests";
 			packageProductDependencies = (
 			);
 			productName = "AWS SSO GatewayUITests";
-			productReference = 1A97FA8E2D765E310059C29D /* AWS CLI GatewayUITests.xctest */;
+			productReference = 1A97FA8E2D765E310059C29D /* GatewayUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 /* End PBXNativeTarget section */
@@ -267,7 +267,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 1A97FA6E2D765E300059C29D /* Build configuration list for PBXProject "AWS CLI Gateway" */;
+			buildConfigurationList = 1A97FA6E2D765E300059C29D /* Build configuration list for PBXProject "Gateway" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -281,9 +281,9 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				1A97FA722D765E300059C29D /* AWS CLI Gateway */,
-				1A97FA832D765E310059C29D /* AWS CLI GatewayTests */,
-				1A97FA8D2D765E310059C29D /* AWS CLI GatewayUITests */,
+				1A97FA722D765E300059C29D /* Gateway */,
+				1A97FA832D765E310059C29D /* GatewayTests */,
+				1A97FA8D2D765E310059C29D /* GatewayUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -335,7 +335,7 @@
 				1A96BB6C2D78823700C64C80 /* WindowManager.swift in Sources */,
 				1A96BB6D2D78823700C64C80 /* Constants.swift in Sources */,
 				1A96BB6E2D78823700C64C80 /* SessionManager.swift in Sources */,
-				1A96BB6F2D78823700C64C80 /* AWS_CLI_GatewayApp.swift in Sources */,
+				1A96BB6F2D78823700C64C80 /* GatewayApp.swift in Sources */,
 				1A96BB702D78823700C64C80 /* CommandRunner.swift in Sources */,
 				1A96BB712D78823700C64C80 /* MenuBarManager.swift in Sources */,
 				1A7BC9F02D9C991B003A4C1D /* ScriptManager.swift in Sources */,
@@ -347,7 +347,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				1A430D472D9787E60030579F /* AWS_CLI_GatewayTests.swift in Sources */,
+				1A430D472D9787E60030579F /* GatewayTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -355,8 +355,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				1A430D432D9787E60030579F /* AWS_CLI_GatewayUITestsLaunchTests.swift in Sources */,
-				1A430D452D9787E60030579F /* AWS_CLI_GatewayUITests.swift in Sources */,
+				1A430D432D9787E60030579F /* GatewayUITestsLaunchTests.swift in Sources */,
+				1A430D452D9787E60030579F /* GatewayUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -365,12 +365,12 @@
 /* Begin PBXTargetDependency section */
 		1A97FA862D765E310059C29D /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 1A97FA722D765E300059C29D /* AWS CLI Gateway */;
+			target = 1A97FA722D765E300059C29D /* Gateway */;
 			targetProxy = 1A97FA852D765E310059C29D /* PBXContainerItemProxy */;
 		};
 		1A97FA902D765E310059C29D /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 1A97FA722D765E300059C29D /* AWS CLI Gateway */;
+			target = 1A97FA722D765E300059C29D /* Gateway */;
 			targetProxy = 1A97FA8F2D765E310059C29D /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
@@ -503,16 +503,16 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
-				CODE_SIGN_ENTITLEMENTS = "AWS CLI Gateway/AWS_CLI_Gateway.entitlements";
+				CODE_SIGN_ENTITLEMENTS = "Gateway/Gateway.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 6;
 				DEAD_CODE_STRIPPING = YES;
-				DEVELOPMENT_ASSET_PATHS = "\"AWS CLI Gateway/Preview Content\"";
+				DEVELOPMENT_ASSET_PATHS = "\"Gateway/Preview Content\"";
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "AWS-CLI-Gateway-Info.plist";
+				INFOPLIST_FILE = "Gateway-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Gateway;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSUIElement = YES;
@@ -537,16 +537,16 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
-				CODE_SIGN_ENTITLEMENTS = "AWS CLI Gateway/AWS CLI GatewayRelease.entitlements";
+				CODE_SIGN_ENTITLEMENTS = "Gateway/GatewayRelease.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 6;
 				DEAD_CODE_STRIPPING = YES;
-				DEVELOPMENT_ASSET_PATHS = "\"AWS CLI Gateway/Preview Content\"";
+				DEVELOPMENT_ASSET_PATHS = "\"Gateway/Preview Content\"";
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "AWS-CLI-Gateway-Info.plist";
+				INFOPLIST_FILE = "Gateway-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Gateway;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSUIElement = YES;
@@ -615,7 +615,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
-				TEST_TARGET_NAME = "AWS CLI Gateway";
+				TEST_TARGET_NAME = "Gateway";
 			};
 			name = Debug;
 		};
@@ -632,14 +632,14 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
-				TEST_TARGET_NAME = "AWS CLI Gateway";
+				TEST_TARGET_NAME = "Gateway";
 			};
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		1A97FA6E2D765E300059C29D /* Build configuration list for PBXProject "AWS CLI Gateway" */ = {
+		1A97FA6E2D765E300059C29D /* Build configuration list for PBXProject "Gateway" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				1A97FA962D765E310059C29D /* Debug */,
@@ -648,7 +648,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		1A97FA982D765E310059C29D /* Build configuration list for PBXNativeTarget "AWS CLI Gateway" */ = {
+		1A97FA982D765E310059C29D /* Build configuration list for PBXNativeTarget "Gateway" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				1A97FA992D765E310059C29D /* Debug */,
@@ -657,7 +657,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		1A97FA9B2D765E310059C29D /* Build configuration list for PBXNativeTarget "AWS CLI GatewayTests" */ = {
+		1A97FA9B2D765E310059C29D /* Build configuration list for PBXNativeTarget "GatewayTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				1A97FA9C2D765E310059C29D /* Debug */,
@@ -666,7 +666,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		1A97FA9E2D765E310059C29D /* Build configuration list for PBXNativeTarget "AWS CLI GatewayUITests" */ = {
+		1A97FA9E2D765E310059C29D /* Build configuration list for PBXNativeTarget "GatewayUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				1A97FA9F2D765E310059C29D /* Debug */,

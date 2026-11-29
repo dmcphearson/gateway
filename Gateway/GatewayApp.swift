@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct AWS_CLI_GatewayApp: App {
+struct GatewayApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {

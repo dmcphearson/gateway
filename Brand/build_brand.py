@@ -23,8 +23,8 @@ HERE = Path(__file__).parent
 FONT = HERE / "fonts/Outfit-Variable.ttf"
 WEIGHT, SUBTITLE_WEIGHT = 600, 500  # SemiBold for the name, Medium for the subtitle
 SVG, PNG = HERE / "svg", HERE / "png"
-ASSETS = HERE.parent / "AWS CLI Gateway/Assets.xcassets"
-COMPOSER = ASSETS / "AppIcon.appiconset/aws-cli-gateway-app-icon.icon"  # the Icon Composer file
+ASSETS = HERE.parent / "Gateway/Assets.xcassets"
+COMPOSER = ASSETS / "AppIcon.appiconset/gateway-app-icon.icon"  # the Icon Composer file
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 NAVY, HARBOUR, CREAM, BRASS, DEEP_BRASS = "#122440", "#24456E", "#F3EEE2", "#E8B34B", "#B07A14"
@@ -254,7 +254,7 @@ def write_app_assets(work):
         for scale in (1, 2):
             # The catalogue names the largest file by its pixels, not as 512 at 2x.
             stem = "1024x1024@1x" if (points, scale) == (512, 2) else f"{points}x{points}@{scale}x"
-            resized(master, icons / f"aws-cli-gateway-app-icon-iOS-Default-{stem}.png", points * scale)
+            resized(master, icons / f"gateway-app-icon-iOS-Default-{stem}.png", points * scale)
 
     # Chrome won't open a 24 px window, so the menu bar image is rendered large and scaled down.
     large = work / "menu-bar.png"
