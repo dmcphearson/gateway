@@ -1,7 +1,10 @@
 # Gateway
 
 <p align="center">
-    <img src="AWS CLI Gateway/Assets.xcassets/AppIcon.appiconset/aws-cli-gateway-app-icon-iOS-Default-512x512@1x.png" width="128">
+    <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="Brand/svg/gateway-logo-on-dark.svg">
+        <img src="Brand/svg/gateway-logo-on-light.svg" alt="Gateway" width="320">
+    </picture>
 </p>
 
 ## Overview

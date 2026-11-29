@@ -634,7 +634,7 @@ class MenuBarManager: NSObject {
                     // Never leave the button empty — a variableLength item with no
                     // image collapses to zero width and becomes unclickable.
                     button.title = "AWS"
-                    print("[Gateway] Error: cloud-lock image failed to load, using text fallback")
+                    print("[Gateway] Error: menu bar image failed to load, using text fallback")
                 }
                 button.action = #selector(togglePanel)
                 button.target = self
@@ -860,7 +860,7 @@ class MenuBarManager: NSObject {
 
     /// The menu bar icon, as a template so macOS tints it for light and dark menu bars.
     static func statusIcon() -> NSImage? {
-        guard let image = NSImage(named: "cloud-lock") else { return nil }
+        guard let image = NSImage(named: "MenuBarIcon") else { return nil }
         image.isTemplate = true
         return image
     }
