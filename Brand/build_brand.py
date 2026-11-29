@@ -2,9 +2,10 @@
 wordmark outlined from JetBrains Mono Bold.
 
 python3 Brand/build_brand.py           writes the SVGs to Brand/svg
-python3 Brand/build_brand.py --png     also renders Brand/png, the app icon set and the menu bar image
-                                       in the asset catalogue, with headless Chrome and sips
+python3 Brand/build_brand.py --png     also renders Brand/png, and the app icon set, the menu bar image and
+                                       the Icon Composer file in the asset catalogue, with headless Chrome and sips
 """
+import json
 import math
 import re
 import subprocess
@@ -21,6 +22,7 @@ HERE = Path(__file__).parent
 FONT = HERE / "fonts/JetBrainsMono-Bold.ttf"
 SVG, PNG = HERE / "svg", HERE / "png"
 ASSETS = HERE.parent / "AWS CLI Gateway/Assets.xcassets"
+COMPOSER = ASSETS / "AppIcon.appiconset/aws-cli-gateway-app-icon.icon"  # the Icon Composer file
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 NAVY, HARBOUR, CREAM, BRASS, DEEP_BRASS = "#122440", "#24456E", "#F3EEE2", "#E8B34B", "#B07A14"
@@ -64,13 +66,17 @@ def placed(cloud, keyhole, cx, cy, width, prefix=""):
     return f'<g transform="translate({x:.2f} {y:.2f}) scale({scale:.4f})">{mark(cloud, keyhole, prefix)}</g>'
 
 
-def tile(size, inset=0, corner=0, prefix=""):
-    """The Harbour tile with the mark on it: a square of `size`, optionally inset with rounded corners."""
+def ground(size, inset=0, corner=0, prefix=""):
+    """The Harbour tile: a square of `size`, optionally inset with rounded corners."""
     side = size - inset * 2
     return (f'<defs><linearGradient id="{prefix}harbour" x1="0" y1="0" x2="0" y2="1">'
             f'<stop offset="0" stop-color="{HARBOUR}"/><stop offset="1" stop-color="{NAVY}"/></linearGradient></defs>'
-            f'<rect x="{inset}" y="{inset}" width="{side}" height="{side}" rx="{corner}" fill="url(#{prefix}harbour)"/>'
-            + placed(CREAM, BRASS, size / 2, size / 2, side * 0.62, prefix))
+            f'<rect x="{inset}" y="{inset}" width="{side}" height="{side}" rx="{corner}" fill="url(#{prefix}harbour)"/>')
+
+
+def tile(size, inset=0, corner=0, prefix=""):
+    """The Harbour tile with the mark on it."""
+    return ground(size, inset, corner, prefix) + placed(CREAM, BRASS, size / 2, size / 2, (size - inset * 2) * 0.62, prefix)
 
 
 def svg(width, height, body, view=None):
@@ -188,6 +194,24 @@ def write_app_assets(work):
         resized(large, bar / name, 24 * scale)
 
 
+def write_composer_icon(work):
+    """The Icon Composer file: the tile and the mark as separate layers, so macOS can add its own
+    glass, depth and tinting. Layers are PNGs, because the mark's outline is a mask."""
+    layers = {"background": svg(1024, 1024, ground(1024)),
+              "mark": svg(1024, 1024, placed(CREAM, BRASS, 512, 512, 1024 * 0.62))}
+    (COMPOSER / "Assets").mkdir(parents=True, exist_ok=True)
+    for name, text in layers.items():
+        (work / f"{name}.svg").write_text(text)
+        render(work / f"{name}.svg", COMPOSER / "Assets" / f"{name}.png", 1)
+    group = lambda name, shadow: {
+        "layers": [{"image-name": f"{name}.png", "name": name.capitalize()}], "name": name.capitalize(),
+        "shadow": {"kind": shadow, "opacity": 0.5}, "translucency": {"enabled": False, "value": 0.5}}
+    icon = {"fill": {"solid": "extended-gray:1.00000,1.00000"},
+            "groups": [group("mark", "neutral"), group("background", "none")],
+            "supported-platforms": {"squares": "shared"}}
+    (COMPOSER / "icon.json").write_text(json.dumps(icon, indent=2) + "\n")
+
+
 def main():
     SVG.mkdir(parents=True, exist_ok=True)
     on_dark, on_light = (CREAM, BRASS, CREAM), (NAVY, DEEP_BRASS, NAVY)
@@ -217,7 +241,8 @@ def main():
         print(f"[brand] Rendered {len(renders)} PNGs to {PNG}")
         with tempfile.TemporaryDirectory() as work:
             write_app_assets(Path(work))
-        print(f"[brand] Wrote the app icon set and the menu bar image to {ASSETS}")
+            write_composer_icon(Path(work))
+        print(f"[brand] Wrote the app icon set, the menu bar image and the Icon Composer file to {ASSETS}")
 
 
 if __name__ == "__main__":
