@@ -5,16 +5,43 @@ struct SettingsView: View {
     @State private var selectedTab = 0
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            ProfilesSection(onClose: onClose)
-                .tabItem { Label("Profiles", systemImage: "person.2") }
-                .tag(0)
+        VStack(spacing: 0) {
+            TabView(selection: $selectedTab) {
+                ProfilesSection(onClose: onClose)
+                    .tabItem { Label("Profiles", systemImage: "person.2") }
+                    .tag(0)
 
-            ToolsSection()
-                .tabItem { Label("Tools", systemImage: "wrench.and.screwdriver") }
-                .tag(1)
+                ToolsSection()
+                    .tabItem { Label("Tools", systemImage: "wrench.and.screwdriver") }
+                    .tag(1)
+            }
+
+            Text(AppVersion.current)
+                .font(.system(size: 11))
+                .foregroundColor(.secondary)
+                .textSelection(.enabled)
+                .padding(.vertical, 6)
         }
         .frame(minWidth: 520, minHeight: 420)
+    }
+}
+
+/// The version line shown in Settings, so a test build can be told from the installed release.
+enum AppVersion {
+    static var current: String {
+        #if DEBUG
+        label(info: Bundle.main.infoDictionary, isDebug: true)
+        #else
+        label(info: Bundle.main.infoDictionary, isDebug: false)
+        #endif
+    }
+
+    static func label(info: [String: Any]?, isDebug: Bool) -> String {
+        guard let version = info?["CFBundleShortVersionString"] as? String,
+              let build = info?["CFBundleVersion"] as? String else {
+            return "Gateway (unknown version)"
+        }
+        return "Gateway \(version) (\(build))" + (isDebug ? " Debug" : "")
     }
 }
 
