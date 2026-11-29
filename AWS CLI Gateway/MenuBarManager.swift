@@ -498,7 +498,8 @@ class MenuBarManager: NSObject {
     // MARK: - Setup
 
     func setup() {
-        Task { @MainActor in
+        Task { @MainActor [weak self] in
+            guard let self else { return }
             statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
             // A named autosave gives the item a persisted slot in the menu bar.
@@ -668,11 +669,13 @@ class MenuBarManager: NSObject {
         let connected = Set(ProfileHistoryManager.shared.getConnectedProfiles().map(\.originalName))
         let dismissed = ProfileHistoryManager.shared.getDismissedProfileNames()
 
+        let sessionManager = SessionManager.shared
+
         Task.detached { [weak self] in
             var candidates: [SessionAdoption.Candidate] = []
             for name in ssoProfiles where !connected.contains(name) {
-                let live = SessionManager.shared.hasLiveSSOSession(for: name)
-                let roleCredentials = live ? await SessionManager.shared.hasRoleCredentials(for: name) : false
+                let live = sessionManager.hasLiveSSOSession(for: name)
+                let roleCredentials = live ? await sessionManager.hasRoleCredentials(for: name) : false
                 candidates.append(.init(name: name, sessionLive: live, hasRoleCredentials: roleCredentials,
                                         dismissed: dismissed.contains(name)))
             }
