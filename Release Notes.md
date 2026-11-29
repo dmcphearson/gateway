@@ -1,5 +1,16 @@
 # Release Notes
 
+## Version 1.0.6
+
+- Each profile now shows its CLI credentials and its SSO token separately, each with its own time left, so you can see which one is about to run out.
+- Each one has its own Refresh button in the profile's details.
+- Gateway warns five minutes and one minute before a credential expires, and again when it has expired, and names the credential. It warns about the SSO token only when that token won't renew on its own.
+- Settings shows the version and build number.
+- Gateway has its own logo, app icon and menu bar icon.
+- From this version, Gateway is licensed under GPL-3.0. Versions up to 1.0.5 remain under the Apache License 2.0.
+
+---
+
 ## Version 1.0.5
 
 - Sessions signed in outside Gateway, such as with `aws sso login` in a terminal, now show up. A profile whose credentials the AWS CLI already has connects on its own, up to the five-profile limit; others on a live session show "Signed in", and connecting them opens no browser.
