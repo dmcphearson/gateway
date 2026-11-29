@@ -471,3 +471,19 @@ struct ProfileHistoryTests {
         #expect(profiles.first?.isDismissed == true)
     }
 }
+
+struct AppVersionTests {
+    let info: [String: Any] = ["CFBundleShortVersionString": "1.0.6", "CFBundleVersion": "6"]
+
+    @Test func showsVersionAndBuild() {
+        #expect(AppVersion.label(info: info, isDebug: false) == "Gateway 1.0.6 (6)")
+    }
+
+    @Test func marksDebugBuilds() {
+        #expect(AppVersion.label(info: info, isDebug: true) == "Gateway 1.0.6 (6) Debug")
+    }
+
+    @Test func fallsBackWhenTheBundleHasNoVersion() {
+        #expect(AppVersion.label(info: nil, isDebug: false) == "Gateway (unknown version)")
+    }
+}
