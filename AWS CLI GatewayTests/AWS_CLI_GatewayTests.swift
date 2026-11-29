@@ -101,6 +101,15 @@ struct SSOTokenRefresherTests {
         #expect(oidc.requests.isEmpty)
     }
 
+    @Test func refreshesOutsideTheWindowWhenForced() async throws {
+        try writeToken(expiresIn: 45 * 60)
+        let oidc = FakeOIDC(body: ["accessToken": "fake-access-2", "expiresIn": 3600])
+        let outcome = await SSOTokenRefresher(cacheDirectory: dir, transport: oidc.transport)
+            .refreshIfNeeded(sessionName: session, now: now, force: true)
+        #expect(outcome == .refreshed(expiresAt: now.addingTimeInterval(3600)))
+        #expect(oidc.requests.count == 1)
+    }
+
     @Test func refreshesInsideWindowAndWritesBackInPlace() async throws {
         let file = try writeToken(expiresIn: 10 * 60)
         let oidc = FakeOIDC(body: ["accessToken": "fake-access-2", "expiresIn": 3600,
@@ -218,35 +227,166 @@ struct SSOLoginArgumentsTests {
     }
 }
 
-struct SSOTokenSummaryTests {
+struct TokenStatusTests {
     let now = Date(timeIntervalSince1970: 1_767_268_800)
 
-    func session(ssoExpiresIn: TimeInterval?, status: ProfileSessionStatus = .active) -> ProfileSession {
+    func session(cliExpiresIn: TimeInterval? = 10 * 3600, ssoExpiresIn: TimeInterval?,
+                 status: ProfileSessionStatus = .active) -> ProfileSession {
         ProfileSession(profileName: "dev-admin",
-                       roleCredExpiryDate: now.addingTimeInterval(10 * 3600),
+                       roleCredExpiryDate: cliExpiresIn.map { now.addingTimeInterval($0) },
                        ssoTokenExpiryDate: ssoExpiresIn.map { now.addingTimeInterval($0) },
                        status: status)
     }
 
     @Test func showsMinutesLeft() {
-        #expect(session(ssoExpiresIn: 42 * 60 + 30).ssoTokenSummary(now: now) == "Valid, 42m left")
+        let state = session(ssoExpiresIn: 42 * 60 + 30).ssoState(now: now)
+        #expect(state == .valid(minutesLeft: 42))
+        #expect(state?.compact == "42m")
+        #expect(state?.detail == "Valid, 42m left")
     }
 
     @Test func showsHoursAndMinutesLeft() {
-        #expect(session(ssoExpiresIn: 65 * 60).ssoTokenSummary(now: now) == "Valid, 1h 5m left")
+        let state = session(ssoExpiresIn: 65 * 60).ssoState(now: now)
+        #expect(state?.compact == "1h 5m")
+        #expect(TokenState.valid(minutesLeft: 600).compact == "10h")
+        #expect(state?.detail == "Valid, 1h 5m left")
     }
 
-    @Test func showsExpiredWhileRoleCredentialsStillRun() {
-        #expect(session(ssoExpiresIn: -60).ssoTokenSummary(now: now) == "Expired")
+    @Test func showsUnderAMinute() {
+        #expect(session(ssoExpiresIn: 30).ssoState(now: now)?.compact == "<1m")
+    }
+
+    @Test func ssoTokenExpiresWhileRoleCredentialsStillRun() {
+        let session = session(ssoExpiresIn: -60)
+        #expect(session.cliState(now: now) == .valid(minutesLeft: 600))
+        #expect(session.ssoState(now: now) == .expired)
+        #expect(session.ssoState(now: now)?.compact == "expired")
+        #expect(session.ssoState(now: now)?.detail == "Expired")
     }
 
     @Test func showsSignInWhenRefreshFailed() {
-        #expect(session(ssoExpiresIn: 30 * 60, status: .reauthRequired).ssoTokenSummary(now: now)
-                == "Can't refresh, sign in again")
+        let state = session(ssoExpiresIn: 30 * 60, status: .reauthRequired).ssoState(now: now)
+        #expect(state == .cantRefresh)
+        #expect(state?.compact == "sign in")
+        #expect(state?.detail == "Can't refresh, sign in again")
     }
 
-    @Test func hiddenWithoutAnSSOToken() {
-        #expect(session(ssoExpiresIn: nil).ssoTokenSummary(now: now) == nil)
+    @Test func showsSignInWhenTheSessionIsDead() {
+        var session = session(ssoExpiresIn: 30 * 60)
+        session.ssoSessionAlive = false
+        #expect(session.ssoState(now: now) == .cantRefresh)
+    }
+
+    @Test func noSSOStateWithoutAnSSOToken() {
+        #expect(session(ssoExpiresIn: nil).ssoState(now: now) == nil)
+    }
+
+    @Test func cliCredentialsExpire() {
+        #expect(session(cliExpiresIn: -1, ssoExpiresIn: 30 * 60).cliState(now: now) == .expired)
+        #expect(session(cliExpiresIn: nil, ssoExpiresIn: 30 * 60, status: .expired).cliState(now: now) == .expired)
+    }
+
+    @Test func nothingIsKnownWhileConnecting() {
+        let session = session(cliExpiresIn: nil, ssoExpiresIn: nil, status: .connecting)
+        #expect(session.cliState(now: now) == nil)
+        #expect(session.ssoState(now: now) == nil)
+        #expect(session.health(now: now) == .unknown)
+    }
+
+    // The status dot is the worse of the two.
+
+    @Test func healthyWhenBothAreValid() {
+        #expect(session(ssoExpiresIn: 30 * 60).health(now: now) == .healthy)
+    }
+
+    @Test func degradedWhenOnlyTheSSOTokenExpired() {
+        #expect(session(ssoExpiresIn: -60).health(now: now) == .degraded)
+    }
+
+    @Test func degradedWhenOnlyTheCLICredentialsExpired() {
+        #expect(session(cliExpiresIn: -60, ssoExpiresIn: 30 * 60, status: .expired).health(now: now) == .degraded)
+    }
+
+    @Test func degradedWhenTheSSOTokenCannotRefresh() {
+        #expect(session(ssoExpiresIn: 30 * 60, status: .reauthRequired).health(now: now) == .degraded)
+    }
+
+    @Test func downWhenBothExpired() {
+        #expect(session(cliExpiresIn: -60, ssoExpiresIn: -60, status: .expired).health(now: now) == .down)
+    }
+
+    @Test func downWhenCLIExpiredAndSSOCannotRefresh() {
+        #expect(SessionHealth.combine(cli: .expired, sso: .cantRefresh) == .down)
+    }
+
+    @Test func withoutAnSSOTokenTheCLICredentialsDecide() {
+        #expect(session(ssoExpiresIn: nil).health(now: now) == .healthy)
+        #expect(session(cliExpiresIn: -60, ssoExpiresIn: nil, status: .expired).health(now: now) == .down)
+    }
+}
+
+struct ExpiryWarningTests {
+    let now = Date(timeIntervalSince1970: 1_767_268_800)
+
+    @Test func levelsFollowTheThresholds() {
+        #expect(ExpiryWarningLevel(remaining: 301) == nil)
+        #expect(ExpiryWarningLevel(remaining: 300) == .warning)
+        #expect(ExpiryWarningLevel(remaining: 61) == .warning)
+        #expect(ExpiryWarningLevel(remaining: 60) == .critical)
+        #expect(ExpiryWarningLevel(remaining: 0) == .expired)
+        #expect(ExpiryWarningLevel(remaining: -30) == .expired)
+    }
+
+    @Test func eachLevelFiresOncePerExpiry() {
+        var tracker = ExpiryWarningTracker()
+        let expiry = now.addingTimeInterval(240)
+        #expect(tracker.due(key: "cli|dev", expiry: expiry, now: now) == .warning)
+        #expect(tracker.due(key: "cli|dev", expiry: expiry, now: now.addingTimeInterval(1)) == nil)
+        #expect(tracker.due(key: "cli|dev", expiry: expiry, now: now.addingTimeInterval(200)) == .critical)
+        #expect(tracker.due(key: "cli|dev", expiry: expiry, now: now.addingTimeInterval(201)) == nil)
+        #expect(tracker.due(key: "cli|dev", expiry: expiry, now: now.addingTimeInterval(240)) == .expired)
+        #expect(tracker.due(key: "cli|dev", expiry: expiry, now: now.addingTimeInterval(900)) == nil)
+    }
+
+    @Test func nothingIsDueOutsideTheWarningWindow() {
+        var tracker = ExpiryWarningTracker()
+        #expect(tracker.due(key: "cli|dev", expiry: now.addingTimeInterval(3600), now: now) == nil)
+    }
+
+    @Test func aRefreshedCredentialWarnsAgainForItsNewExpiry() {
+        var tracker = ExpiryWarningTracker()
+        #expect(tracker.due(key: "cli|dev", expiry: now.addingTimeInterval(-5), now: now) == .expired)
+        let renewed = now.addingTimeInterval(3600)
+        #expect(tracker.due(key: "cli|dev", expiry: renewed, now: now) == nil)
+        #expect(tracker.due(key: "cli|dev", expiry: renewed, now: renewed.addingTimeInterval(-120)) == .warning)
+    }
+
+    @Test func credentialsAreTrackedSeparately() {
+        var tracker = ExpiryWarningTracker()
+        let expiry = now.addingTimeInterval(120)
+        #expect(tracker.due(key: "cli|dev", expiry: expiry, now: now) == .warning)
+        #expect(tracker.due(key: "sso|1", expiry: expiry, now: now) == .warning)
+        tracker.forget(key: "cli|dev")
+        #expect(tracker.due(key: "cli|dev", expiry: expiry, now: now) == .warning)
+        #expect(tracker.due(key: "sso|1", expiry: expiry, now: now) == nil)
+    }
+
+    @Test func cliNotificationsNameTheCLICredentials() {
+        #expect(ExpiryWarningLevel.warning.message(kind: .cli, profileName: "dev", remaining: 240)
+                == "CLI credentials for 'dev' expire in 4 minutes.")
+        #expect(ExpiryWarningLevel.critical.message(kind: .cli, profileName: "dev", remaining: 45)
+                == "CLI credentials for 'dev' expire in 45 seconds!")
+        #expect(ExpiryWarningLevel.expired.message(kind: .cli, profileName: "dev", remaining: 0)
+                == "CLI credentials for 'dev' have expired. Refresh to continue.")
+    }
+
+    @Test func ssoNotificationsNameTheSSOToken() {
+        #expect(ExpiryWarningLevel.warning.message(kind: .sso, profileName: "dev", remaining: 90)
+                == "SSO token for 'dev' expires in 1 minute.")
+        #expect(ExpiryWarningLevel.critical.message(kind: .sso, profileName: "dev", remaining: 45)
+                == "SSO token for 'dev' expires in 45 seconds!")
+        #expect(ExpiryWarningLevel.expired.message(kind: .sso, profileName: "dev", remaining: -3)
+                == "SSO token for 'dev' has expired. Refresh to continue.")
     }
 }
 
