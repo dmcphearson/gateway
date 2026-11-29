@@ -35,10 +35,10 @@ class SessionManager {
 
     // Callbacks
     var onSessionsUpdated: (([String: ProfileSession]) -> Void)?
-    var onTokenExpirationWarning: ((String, TimeInterval) -> Void)?
+    /// Profile, which credential, how urgent, and the seconds it has left.
+    var onTokenExpirationWarning: ((String, TokenKind, ExpiryWarningLevel, TimeInterval) -> Void)?
 
-    private let tokenExpirationWarningThreshold: TimeInterval = 5 * 60
-    private let tokenExpirationCriticalThreshold: TimeInterval = 60
+    private var expiryWarnings = ExpiryWarningTracker()
 
     private init() {
         if let savedMap = UserDefaults.standard.dictionary(forKey: "profile_cache_file_map") as? [String: String] {
@@ -273,7 +273,7 @@ class SessionManager {
                         self.activeSessions[profileName]?.status = .expired
                         self.onSessionsUpdated?(self.activeSessions)
                         if errorMessage.contains("Token is expired") || errorMessage.contains("TokenExpired") {
-                            self.onTokenExpirationWarning?(profileName, 0)
+                            self.onTokenExpirationWarning?(profileName, .sso, .expired, 0)
                         }
                     }
                 }
@@ -319,28 +319,40 @@ class SessionManager {
         return errorString
     }
 
-    // MARK: - Token Expiration Checking
+    // MARK: - Refreshing
 
-    func checkTokenExpiration(for profileName: String) async -> Bool {
-        guard let session = activeSessions[profileName],
-              let expiry = session.effectiveExpiry else {
-            return false
+    /// Mints new role credentials for one profile, leaving its SSO token
+    /// alone. False when the mint failed, which means sign-in is needed; the
+    /// existing credentials are kept in that case.
+    func refreshCLICredentials(for profileName: String) async -> Bool {
+        let cacheName = activeSessions[profileName]?.cacheFileName
+        guard await probeRefresh(profileName: profileName, cacheFileName: cacheName) else { return false }
+
+        var newExpiry: Date?
+        if let name = cacheName ?? profileCacheFileMap[profileName] {
+            newExpiry = (try? await readCredentialsFromCacheFile(name))?.expiresAt
         }
-
-        let timeUntilExpiry = expiry.timeIntervalSinceNow
-
-        if timeUntilExpiry <= 0 {
-            await MainActor.run { self.onTokenExpirationWarning?(profileName, 0) }
-            return false
-        } else if timeUntilExpiry <= tokenExpirationCriticalThreshold {
-            await MainActor.run { self.onTokenExpirationWarning?(profileName, timeUntilExpiry) }
-            return false
-        } else if timeUntilExpiry <= tokenExpirationWarningThreshold {
-            await MainActor.run { self.onTokenExpirationWarning?(profileName, timeUntilExpiry) }
-            return true
+        guard activeSessions[profileName] != nil else { return true }
+        if let newExpiry {
+            activeSessions[profileName]?.roleCredExpiryDate = newExpiry
         }
-
+        // A mint that just worked proves the session can renew.
+        activeSessions[profileName]?.ssoSessionAlive = true
+        activeSessions[profileName]?.status = .active
+        activeSessions[profileName]?.probedCredExpiry = nil
+        onSessionsUpdated?(activeSessions)
         return true
+    }
+
+    /// Refreshes the SSO token behind a profile now, whatever time it has
+    /// left, and updates every active profile on the same sso-session. Nil
+    /// when the profile has no sso-session to refresh through.
+    func refreshSSOTokenNow(for profileName: String) async -> SSOTokenRefresher.Outcome? {
+        guard let sessionName = ssoSessionName(for: profileName) else { return nil }
+        let outcome = await refreshSSOToken(sessionName: sessionName, force: true)
+        let profiles = activeSessions.keys.filter { ssoSessionName(for: $0) == sessionName }
+        applySSOTokenOutcome(outcome, profiles: profiles)
+        return outcome
     }
 
     /// Attempts to refresh the SSO session for a profile.
@@ -889,6 +901,7 @@ class SessionManager {
     }
 
     func cleanDisconnect() {
+        expiryWarnings = ExpiryWarningTracker()
         activeSessions.removeAll()
         monitoringTasks.values.forEach { $0.cancel() }
         monitoringTasks.removeAll()
@@ -898,6 +911,7 @@ class SessionManager {
     }
 
     func cleanDisconnect(for profileName: String) {
+        expiryWarnings.forget(key: Self.cliWarningKey(profileName))
         activeSessions.removeValue(forKey: profileName)
         monitoringTasks[profileName]?.cancel()
         monitoringTasks.removeValue(forKey: profileName)
@@ -1061,8 +1075,8 @@ class SessionManager {
         }
     }
 
-    private nonisolated func refreshSSOToken(sessionName: String) async -> SSOTokenRefresher.Outcome {
-        let outcome = await tokenRefresher.refreshIfNeeded(sessionName: sessionName)
+    private nonisolated func refreshSSOToken(sessionName: String, force: Bool = false) async -> SSOTokenRefresher.Outcome {
+        let outcome = await tokenRefresher.refreshIfNeeded(sessionName: sessionName, force: force)
         switch outcome {
         case .refreshed(let expiresAt):
             print("[Gateway] SSO token for session \(sessionName) refreshed, expires \(expiresAt)")
@@ -1081,6 +1095,7 @@ class SessionManager {
                 activeSessions[profileName]?.ssoTokenExpiryDate = expiresAt
                 fallthrough
             case .alreadyRefreshed:
+                activeSessions[profileName]?.ssoTokenWontRenew = false
                 // A refresh that just worked proves the session can renew;
                 // clear a yellow state left by an earlier failure or probe.
                 if activeSessions[profileName]?.status == .reauthRequired {
@@ -1088,12 +1103,15 @@ class SessionManager {
                     activeSessions[profileName]?.ssoSessionAlive = true
                 }
             case .needsLogin:
+                activeSessions[profileName]?.ssoTokenWontRenew = true
                 // Role creds may still work for the CLI, but SDK tools that use
                 // the SSO token (Terraform) are already failing: show yellow.
                 if activeSessions[profileName]?.status == .active {
                     activeSessions[profileName]?.status = .reauthRequired
                 }
-            case .fresh, .failed:
+            case .failed:
+                activeSessions[profileName]?.ssoTokenWontRenew = true
+            case .fresh:
                 break
             }
         }
@@ -1135,6 +1153,9 @@ class SessionManager {
                         guard self.activeSessions[profileName] != nil else { return }
                         self.activeSessions[profileName]?.roleCredExpiryDate = updatedRoleExpiry
                         self.activeSessions[profileName]?.ssoTokenExpiryDate = updatedSSOExpiry
+                        if !hasRefresh {
+                            self.activeSessions[profileName]?.ssoTokenWontRenew = true
+                        }
                         if ssoDead {
                             self.activeSessions[profileName]?.ssoSessionAlive = false
                         }
@@ -1264,6 +1285,7 @@ class SessionManager {
         }
 
         self.onSessionsUpdated?(activeSessions)
+        warnAboutExpiringCredentials(now: now)
 
         // Post time update for the primary profile
         if let primarySession = activeSessions.values.first,
@@ -1275,6 +1297,26 @@ class SessionManager {
                 userInfo: [Constants.NotificationKeys.timeRemaining: remaining]
             )
             checkWarningThresholds(remaining)
+        }
+    }
+
+    private nonisolated static func cliWarningKey(_ profileName: String) -> String { "cli|\(profileName)" }
+
+    /// Warns at 5 minutes, 1 minute and expiry for each credential, once per
+    /// level. CLI credentials are tracked per profile. An SSO token is shared
+    /// by every profile on its sso-session, so it is tracked by expiry date
+    /// and raises one notification, and only once it is known not to renew.
+    private func warnAboutExpiringCredentials(now: Date) {
+        expiryWarnings.prune(now: now)
+        for (profileName, session) in activeSessions.sorted(by: { $0.key < $1.key }) where session.status != .connecting {
+            if let expiry = session.roleCredExpiryDate,
+               let level = expiryWarnings.due(key: Self.cliWarningKey(profileName), expiry: expiry, now: now) {
+                onTokenExpirationWarning?(profileName, .cli, level, expiry.timeIntervalSince(now))
+            }
+            if session.ssoTokenWontRenew, let expiry = session.ssoTokenExpiryDate,
+               let level = expiryWarnings.due(key: "sso|\(expiry.timeIntervalSince1970)", expiry: expiry, now: now) {
+                onTokenExpirationWarning?(profileName, .sso, level, expiry.timeIntervalSince(now))
+            }
         }
     }
 
