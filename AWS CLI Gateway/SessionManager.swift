@@ -1117,10 +1117,12 @@ class SessionManager {
                     guard let self = self else { return }
                     if await self.activeSessions.isEmpty { return }
 
-                    var updatedRoleExpiry: Date? = priorRoleExpiry
+                    let updatedRoleExpiry: Date?
                     if let cacheFilename = cacheNameHint,
                        let token = try? await self.readCredentialsFromCacheFile(cacheFilename) {
                         updatedRoleExpiry = token.expiresAt
+                    } else {
+                        updatedRoleExpiry = priorRoleExpiry
                     }
 
                     let updatedSSOExpiry = SSOTokenManager.shared.getSSOTokenExpiry(forProfile: profileName)
@@ -1234,7 +1236,6 @@ class SessionManager {
         }
 
         // Update status for all active sessions
-        var anyExpired = false
         for (profileName, session) in activeSessions {
             let willExpire: Bool
             if let expiry = session.effectiveExpiry {
@@ -1255,7 +1256,6 @@ class SessionManager {
                     )
                 }
                 activeSessions[profileName]?.status = .expired
-                anyExpired = true
             } else if session.status != .reauthRequired {
                 // Preserve a yellow (failed-probe) state until creds actually
                 // expire; otherwise a still-valid countdown reads as active.
