@@ -29,8 +29,8 @@ jobs:
       - name: Build
         run: |
           xcodebuild clean build analyze \
-            -project "AWS CLI Gateway.xcodeproj" \
-            -scheme "AWS CLI Gateway" \
+            -project "Gateway.xcodeproj" \
+            -scheme "Gateway" \
             -configuration Release \
             CODE_SIGN_IDENTITY="-" \
             CODE_SIGNING_ALLOWED=NO | xcpretty && exit ${PIPESTATUS[0]}

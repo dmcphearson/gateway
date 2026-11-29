@@ -1,6 +1,6 @@
 import XCTest
 
-final class AWS_CLI_GatewayUITests: XCTestCase {
+final class GatewayUITests: XCTestCase {
 
     override func setUpWithError() throws {
         // Put setup code here. This method is called before the invocation of each test method in the class.

@@ -1,6 +1,6 @@
 import XCTest
 
-final class AWS_CLI_GatewayUITestsLaunchTests: XCTestCase {
+final class GatewayUITestsLaunchTests: XCTestCase {
 
     override class var runsForEachTargetApplicationUIConfiguration: Bool {
         true

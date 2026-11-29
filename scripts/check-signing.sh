@@ -4,7 +4,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-project="AWS CLI Gateway.xcodeproj/project.pbxproj"
+project="Gateway.xcodeproj/project.pbxproj"
 status=0
 
 if grep -nE 'DEVELOPMENT_TEAM|CODE_SIGN_IDENTITY|PROVISIONING_PROFILE' "$project"; then

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-SCHEME="AWS CLI Gateway"
+SCHEME="Gateway"
 CONFIGURATION="${1:-Release}"
 DERIVED_DATA="$SCRIPT_DIR/build"
 APP_NAME="Gateway.app"
@@ -11,7 +11,7 @@ CODESIGN_IDENTITY="${CODESIGN_IDENTITY:--}"
 echo "=== Building $SCHEME ($CONFIGURATION) ==="
 
 xcodebuild \
-  -project "$SCRIPT_DIR/AWS CLI Gateway.xcodeproj" \
+  -project "$SCRIPT_DIR/Gateway.xcodeproj" \
   -scheme "$SCHEME" \
   -configuration "$CONFIGURATION" \
   -derivedDataPath "$DERIVED_DATA" \
