@@ -65,7 +65,8 @@ fastlane/test_output
 build/
 output/
 
-# Claude Code project instructions (not part of the project)
+# Coding agent instructions (not part of the project)
+AGENTS.md
 CLAUDE.md
 
 # Documentation folder
